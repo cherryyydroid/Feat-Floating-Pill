@@ -13,6 +13,13 @@ object InCallEngine {
     private const val ENTRYPOINT = "inCallMain"
 
     private var bridge: CallBridge? = null
+    @Volatile private var pendingShowDialpad = false
+
+    /** Asks the in-call Flutter UI to open its DTMF keypad (idempotent if already open). */
+    fun showDialpad() {
+        pendingShowDialpad = true
+        bridge?.sendShowDialpad()
+    }
 
     fun ensure(context: Context): FlutterEngine {
         FlutterEngineCache.getInstance().get(ID)?.let { return it }
@@ -28,7 +35,13 @@ object InCallEngine {
         com.syedarhamraza.dialer.telecom.NumberKey.attach(app)
         val home = runCatching { com.syedarhamraza.dialer.telecom.NumberKey.home() }.getOrNull()
         val engine = Engines.spawn(app, ENTRYPOINT, listOf(font.orEmpty(), home?.code.orEmpty(), home?.trunk.orEmpty()))
-        bridge = CallBridge(app, engine.dartExecutor.binaryMessenger, "in_call")
+        bridge = CallBridge(app, engine.dartExecutor.binaryMessenger, "in_call").also {
+            it.showDialpadConsumer = {
+                val pending = pendingShowDialpad
+                pendingShowDialpad = false
+                pending
+            }
+        }
         // The call screen shows carrier video as textures of this engine.
         com.syedarhamraza.dialer.telecom.VideoCalls.textures = engine.renderer
         FlutterEngineCache.getInstance().put(ID, engine)

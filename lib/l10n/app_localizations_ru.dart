@@ -2937,4 +2937,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Откройте с помощью отпечатка, лица или блокировки экрана';
+
+  @override
+  String get floatingCallPill => 'Плавающее окно вызова';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Показывать при сворачивании экрана вызова';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Нужно разрешение «Поверх других окон»';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Разрешите «Поверх других окон», чтобы включить';
 }

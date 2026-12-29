@@ -834,5 +834,9 @@
   "vaultImport": "In den Tresor importieren",
   "vaultExportMessage": "Die exportierte Datei ist nicht verschlüsselt: Wer sie hat, kann diese Kontakte lesen.",
   "vaultUninstallNote": "Der Tresor liegt nur verschlüsselt auf diesem Telefon und wird nie gesichert. Deinstallieren von One Dialer oder Löschen der App-Daten löscht ihn, also exportiere ihn vorher.",
-  "appLockedHint": "Mit Fingerabdruck, Gesicht oder Displaysperre öffnen"
+  "appLockedHint": "Mit Fingerabdruck, Gesicht oder Displaysperre öffnen",
+  "floatingCallPill": "Schwebende Anrufpille",
+  "floatingCallPillSubtitle": "Beim Minimieren des Anrufbildschirms anzeigen",
+  "floatingCallPillPermission": "Erfordert „Über anderen Apps einblenden“",
+  "floatingCallPillPermissionDenied": "Erlaube „Über anderen Apps einblenden“, um dies zu aktivieren"
 }

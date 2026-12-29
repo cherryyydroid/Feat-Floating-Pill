@@ -172,3 +172,10 @@ Contributed by C.caillat (cedriccaillat-jpg, issue #282, December 2026) for One 
 | `recorder.sections` both, trouble | Name Android's Developer options rows (Options pour les développeurs, Débogage sans fil, Numéro de build, Associer l'appareil avec un code d'association, Infos sur l'appli › Autoriser les paramètres restreints) and One Recorder's own labels (Enregistrer les deux voix, Prêt, Démarrer, Associer automatiquement, Saisir le code, Batterie : sans restriction); they must match Android's French Settings and One Recorder's `values-fr`. |
 | `stage.headline` ("Les appels, en verre.") and `screens` titles | Giant words on the first screen. |
 | `join.group.text`, `join.tester.text`, `faq` "Quitter le programme" | Quote Google Groups' and Play's French buttons (Rejoindre le groupe, Devenir testeur, Télécharger sur Google Play); check what those pages really say in French. |
+
+## Floating call pill (all seven translations)
+
+| Key | Why |
+| --- | --- |
+| `floatingCallPill`, `floatingCallPillSubtitle`, `floatingCallPillPermission`, `floatingCallPillPermissionDenied` | Settings › Incoming calls toggle and permission prompt; the quoted permission name should match each language's Android "Display over other apps" setting. |
+| `pill_mute`, `pill_unmute`, `pill_keypad`, `pill_hold`, `pill_resume`, `pill_record`, `pill_stop_recording`, `pill_add_call`, `pill_merge`, `pill_open`, `pill_collapse`, `pill_end`, `pill_a11y_open`, `pill_a11y_open_timed` (`values-xx/strings.xml`) | Short labels and TalkBack hints on the native 4×2 floating call card. Check that the short labels stay readable on one line (fr "Enreg."). |

@@ -1328,5 +1328,9 @@
   "vaultImport": "Import into vault",
   "vaultExportMessage": "The exported file isn't encrypted: anyone who has it can read these contacts.",
   "vaultUninstallNote": "The vault is kept only on this phone, encrypted, and is never backed up. Uninstalling One Dialer or clearing its data deletes it, so export it first.",
-  "appLockedHint": "Use your fingerprint, face or screen lock to open it"
+  "appLockedHint": "Use your fingerprint, face or screen lock to open it",
+  "floatingCallPill": "Floating call pill",
+  "floatingCallPillSubtitle": "Show a floating pill when the call screen is minimized",
+  "floatingCallPillPermission": "Requires Display over other apps permission",
+  "floatingCallPillPermissionDenied": "Allow Display over other apps to turn this on"
 }

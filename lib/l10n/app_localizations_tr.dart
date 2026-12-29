@@ -2888,4 +2888,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Açmak için parmak izi, yüz veya ekran kilidini kullanın';
+
+  @override
+  String get floatingCallPill => 'Yüzen arama balonu';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Arama ekranı küçültüldüğünde yüzen balon göster';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Diğer uygulamaların üzerinde göster izni gerekir';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Açmak için Diğer uygulamaların üzerinde göster iznini verin';
 }

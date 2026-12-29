@@ -453,6 +453,25 @@ class _CallSessionState extends State<CallSession> with TickerProviderStateMixin
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    TelecomBridge.instance.onShowDialpad = _openKeypad;
+    _checkPendingDialpad();
+  }
+
+  void _checkPendingDialpad() {
+    TelecomBridge.instance.consumeShowDialpad().then((wanted) {
+      if (wanted && mounted) _openKeypad();
+    }, onError: (_) {});
+  }
+
+  void _openKeypad() {
+    final state = widget.call.state;
+    if (state == CallState.ringing || state == CallState.disconnected || state == CallState.disconnecting) return;
+    if (!_keypadOpen) _toggleKeypad();
+  }
+
   void _toggleKeypad() {
     if (_keypadOpen) TelecomBridge.instance.stopDtmf(widget.call.id);
     setState(() => _keypadOpen = !_keypadOpen);
@@ -481,6 +500,7 @@ class _CallSessionState extends State<CallSession> with TickerProviderStateMixin
   @override
   void didUpdateWidget(CallSession oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.call.id != widget.call.id) _checkPendingDialpad();
     if (widget.call.state != CallState.ringing) _enter();
     final state = widget.call.state;
     if (state == CallState.disconnected || state == CallState.disconnecting) {
@@ -492,6 +512,9 @@ class _CallSessionState extends State<CallSession> with TickerProviderStateMixin
 
   @override
   void dispose() {
+    if (TelecomBridge.instance.onShowDialpad == _openKeypad) {
+      TelecomBridge.instance.onShowDialpad = null;
+    }
     _ballTimeout?.cancel();
     _chromeTimer?.cancel();
     _fly.dispose();

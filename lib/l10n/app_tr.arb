@@ -834,5 +834,9 @@
   "vaultImport": "Kasaya içe aktar",
   "vaultExportMessage": "Dışa aktarılan dosya şifreli değildir: dosyaya sahip olan herkes bu kişileri okuyabilir.",
   "vaultUninstallNote": "Kasa yalnızca bu telefonda şifreli olarak tutulur ve asla yedeklenmez. One Dialer'ı kaldırmak veya verilerini silmek kasayı siler; önce dışa aktarın.",
-  "appLockedHint": "Açmak için parmak izi, yüz veya ekran kilidini kullanın"
+  "appLockedHint": "Açmak için parmak izi, yüz veya ekran kilidini kullanın",
+  "floatingCallPill": "Yüzen arama balonu",
+  "floatingCallPillSubtitle": "Arama ekranı küçültüldüğünde yüzen balon göster",
+  "floatingCallPillPermission": "Diğer uygulamaların üzerinde göster izni gerekir",
+  "floatingCallPillPermissionDenied": "Açmak için Diğer uygulamaların üzerinde göster iznini verin"
 }

@@ -2877,4 +2877,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Use your fingerprint, face or screen lock to open it';
+
+  @override
+  String get floatingCallPill => 'Floating call pill';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Show a floating pill when the call screen is minimized';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Requires Display over other apps permission';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Allow Display over other apps to turn this on';
 }

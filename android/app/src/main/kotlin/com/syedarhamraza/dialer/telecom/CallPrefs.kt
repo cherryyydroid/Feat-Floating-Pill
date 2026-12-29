@@ -31,6 +31,11 @@ object CallPrefs {
         "vipRing" to false, // Settings › VIP calls: VIPs ring on Silent/Vibrate (VipRing)
         "vipFavourites" to true, // favourites count as VIPs
         "vipContacts" to "[]", // contact ids (JSON) of the VIP list
+        "floatingCallPill" to false, // optional SYSTEM_ALERT_WINDOW floating pill (FloatingCallPill)
+        "callEffects" to "", // mirrored from DialerPrefs ("full" / "reduced" / "off") for the native pill
+        "visualEffects" to "", // mirrored from DialerPrefs ("full" / "reduced" / "off") for the native pill
+        "callGlass" to "soft", // mirrored from DialerPrefs ("classic" / "soft" / "bold") for the native pill
+        "callAnimations" to true, // mirrored from DialerPrefs for the native pill
     )
 
     fun read(context: Context): Map<String, Any> {

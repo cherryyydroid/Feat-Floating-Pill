@@ -33,4 +33,19 @@
         <item>I\'ll call you later.</item>
         <item>Can\'t talk now. Call me later?</item>
     </string-array>
+    <!-- Floating call pill overlay -->
+    <string name="pill_mute">Mute</string>
+    <string name="pill_unmute">Unmute</string>
+    <string name="pill_keypad">Keypad</string>
+    <string name="pill_hold">Hold</string>
+    <string name="pill_resume">Resume</string>
+    <string name="pill_record">Record</string>
+    <string name="pill_stop_recording">Stop</string>
+    <string name="pill_add_call">Add call</string>
+    <string name="pill_merge">Merge</string>
+    <string name="pill_open">Open</string>
+    <string name="pill_collapse">Minimize</string>
+    <string name="pill_end">End</string>
+    <string name="pill_a11y_open">Ongoing call. Tap to open, long-press for controls</string>
+    <string name="pill_a11y_open_timed">Ongoing call, %1$s. Tap to open, long-press for controls</string>
 </resources>

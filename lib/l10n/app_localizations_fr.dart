@@ -2912,4 +2912,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Utilisez votre empreinte, votre visage ou le verrouillage de l\'écran pour l\'ouvrir';
+
+  @override
+  String get floatingCallPill => 'Bulle d\'appel flottante';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Afficher une bulle lorsque l\'appel est réduit';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Requiert l\'autorisation Superposer aux autres applis';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Autorisez la superposition aux autres applis pour activer';
 }

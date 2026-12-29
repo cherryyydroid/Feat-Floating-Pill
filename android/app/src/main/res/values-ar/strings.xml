@@ -33,4 +33,18 @@
         <item>سأتصل بك لاحقاً.</item>
         <item>لا أستطيع التحدث الآن. هل يمكنك الاتصال بي لاحقاً؟</item>
     </string-array>
+    <string name="pill_mute">كتم</string>
+    <string name="pill_unmute">إلغاء الكتم</string>
+    <string name="pill_keypad">الأرقام</string>
+    <string name="pill_hold">تعليق</string>
+    <string name="pill_resume">استئناف</string>
+    <string name="pill_record">تسجيل</string>
+    <string name="pill_stop_recording">إيقاف</string>
+    <string name="pill_add_call">إضافة</string>
+    <string name="pill_merge">دمج</string>
+    <string name="pill_open">فتح</string>
+    <string name="pill_collapse">تصغير</string>
+    <string name="pill_end">إنهاء</string>
+    <string name="pill_a11y_open">مكالمة جارية. انقر للفتح واضغط مطولاً لعناصر التحكم</string>
+    <string name="pill_a11y_open_timed">مكالمة جارية، %1$s. انقر للفتح واضغط مطولاً لعناصر التحكم</string>
 </resources>

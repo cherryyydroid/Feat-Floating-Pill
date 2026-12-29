@@ -2914,4 +2914,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Mit Fingerabdruck, Gesicht oder Displaysperre öffnen';
+
+  @override
+  String get floatingCallPill => 'Schwebende Anrufpille';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Beim Minimieren des Anrufbildschirms anzeigen';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Erfordert „Über anderen Apps einblenden“';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Erlaube „Über anderen Apps einblenden“, um dies zu aktivieren';
 }

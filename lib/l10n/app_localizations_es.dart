@@ -2912,4 +2912,19 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Usa tu huella, cara o bloqueo de pantalla para abrirlo';
+
+  @override
+  String get floatingCallPill => 'Píldora flotante de llamada';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Muestra una píldora flotante al minimizar la llamada';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Requiere el permiso Mostrar sobre otras apps';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Permite Mostrar sobre otras apps para activarlo';
 }

@@ -31,4 +31,18 @@
         <item>Ti chiamo più tardi.</item>
         <item>Non posso parlare ora. Mi chiami più tardi?</item>
     </string-array>
+    <string name="pill_mute">Muto</string>
+    <string name="pill_unmute">Riattiva audio</string>
+    <string name="pill_keypad">Tastierino</string>
+    <string name="pill_hold">Attesa</string>
+    <string name="pill_resume">Riprendi</string>
+    <string name="pill_record">Registra</string>
+    <string name="pill_stop_recording">Stop</string>
+    <string name="pill_add_call">Aggiungi</string>
+    <string name="pill_merge">Unisci</string>
+    <string name="pill_open">Apri</string>
+    <string name="pill_collapse">Riduci</string>
+    <string name="pill_end">Termina</string>
+    <string name="pill_a11y_open">Chiamata in corso. Tocca per aprire, tieni premuto per i controlli</string>
+    <string name="pill_a11y_open_timed">Chiamata in corso, %1$s. Tocca per aprire, tieni premuto per i controlli</string>
 </resources>

@@ -2913,4 +2913,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appLockedHint => 'استخدم البصمة أو الوجه أو قفل الشاشة لفتحه';
+
+  @override
+  String get floatingCallPill => 'شريط المكالمة العائم';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'إظهار شريط عائم عند تصغير شاشة المكالمة';
+
+  @override
+  String get floatingCallPillPermission =>
+      'يتطلب إذن العرض فوق التطبيقات الأخرى';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'اسمح بالعرض فوق التطبيقات الأخرى لتفعيل هذا الخيار';
 }

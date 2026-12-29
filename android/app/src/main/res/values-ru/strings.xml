@@ -31,4 +31,18 @@
         <item>Перезвоню позже.</item>
         <item>Не могу говорить. Перезвонишь позже?</item>
     </string-array>
+    <string name="pill_mute">Без звука</string>
+    <string name="pill_unmute">Включить звук</string>
+    <string name="pill_keypad">Клавиатура</string>
+    <string name="pill_hold">Удержать</string>
+    <string name="pill_resume">Продолжить</string>
+    <string name="pill_record">Запись</string>
+    <string name="pill_stop_recording">Стоп</string>
+    <string name="pill_add_call">Добавить</string>
+    <string name="pill_merge">Объединить</string>
+    <string name="pill_open">Открыть</string>
+    <string name="pill_collapse">Свернуть</string>
+    <string name="pill_end">Завершить</string>
+    <string name="pill_a11y_open">Текущий вызов. Нажмите, чтобы открыть, удерживайте для управления</string>
+    <string name="pill_a11y_open_timed">Текущий вызов, %1$s. Нажмите, чтобы открыть, удерживайте для управления</string>
 </resources>

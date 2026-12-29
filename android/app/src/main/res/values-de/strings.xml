@@ -31,4 +31,18 @@
         <item>Ich rufe dich später an.</item>
         <item>Ich kann gerade nicht sprechen. Kannst du mich später anrufen?</item>
     </string-array>
+    <string name="pill_mute">Stumm</string>
+    <string name="pill_unmute">Ton an</string>
+    <string name="pill_keypad">Tasten</string>
+    <string name="pill_hold">Halten</string>
+    <string name="pill_resume">Fortsetzen</string>
+    <string name="pill_record">Aufnahme</string>
+    <string name="pill_stop_recording">Stopp</string>
+    <string name="pill_add_call">Hinzufügen</string>
+    <string name="pill_merge">Verbinden</string>
+    <string name="pill_open">Öffnen</string>
+    <string name="pill_collapse">Minimieren</string>
+    <string name="pill_end">Beenden</string>
+    <string name="pill_a11y_open">Laufender Anruf. Tippen zum Öffnen, halten für Steuerung</string>
+    <string name="pill_a11y_open_timed">Laufender Anruf, %1$s. Tippen zum Öffnen, halten für Steuerung</string>
 </resources>

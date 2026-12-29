@@ -5119,6 +5119,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use your fingerprint, face or screen lock to open it'**
   String get appLockedHint;
+
+  /// No description provided for @floatingCallPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating call pill'**
+  String get floatingCallPill;
+
+  /// No description provided for @floatingCallPillSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a floating pill when the call screen is minimized'**
+  String get floatingCallPillSubtitle;
+
+  /// No description provided for @floatingCallPillPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Display over other apps permission'**
+  String get floatingCallPillPermission;
+
+  /// No description provided for @floatingCallPillPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Display over other apps to turn this on'**
+  String get floatingCallPillPermissionDenied;
 }
 
 class _AppLocalizationsDelegate

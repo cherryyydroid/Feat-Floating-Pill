@@ -101,6 +101,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     /** Set by [MainActivity]: hides the app from the recents thumbnail while App lock is on. */
     var secureSetter: ((Boolean) -> Unit)? = null
 
+    /** Set by [InCallEngine]: returns and clears a pending request to open the in-call keypad. */
+    var showDialpadConsumer: (() -> Boolean)? = null
+
     /** A `tel:` number the app was opened with, handed to Flutter once. */
     var pendingDialNumber: String? = null
 
@@ -162,6 +165,8 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
 
     fun sendContactAction(action: Map<String, String?>) = methods.invokeMethod("onContactAction", action)
 
+    fun sendShowDialpad() = methods.invokeMethod("onShowDialpad", null)
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         val diagnosticStart = android.os.SystemClock.uptimeMillis()
         LagDiagnostics.operation(engineName, call.method)
@@ -197,6 +202,8 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             "consumeDialNumber" -> result.success(pendingDialNumber).also { pendingDialNumber = null }
             "consumeOpenRecents" -> result.success(pendingOpenRecents).also { pendingOpenRecents = false }
             "consumeContactAction" -> result.success(pendingContactAction).also { pendingContactAction = null }
+            "consumeShowDialpad" -> result.success(showDialpadConsumer?.invoke() == true)
+            "canDrawOverlays" -> result.success(Settings.canDrawOverlays(context))
             "deleteCalls" -> {
                 val ids = call.argument<List<Number>>("ids").orEmpty().map(Number::toLong)
                 inBackground(result) { CallLogSource.delete(context, ids) }
@@ -418,7 +425,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             "openRecorderSetup" -> result.success(RecorderCompanion.openSetup(context))
             "getCallSettings" -> result.success(com.syedarhamraza.dialer.telecom.CallPrefs.read(context))
             "setCallSetting" -> {
-                com.syedarhamraza.dialer.telecom.CallPrefs.write(context, call.argument<String>("key")!!, call.argument<Any>("value"))
+                val key = call.argument<String>("key")!!
+                com.syedarhamraza.dialer.telecom.CallPrefs.write(context, key, call.argument<Any>("value"))
+                if (key in PILL_PREF_KEYS) com.syedarhamraza.dialer.telecom.FloatingCallPill.onSettingsChanged(context)
                 result.success(null)
             }
             "callBackgroundReady" -> {
@@ -749,6 +758,12 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 android.content.Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg),
                 intent,
             )
+            // Display over other apps (SYSTEM_ALERT_WINDOW) for the optional floating call pill.
+            "overlay" -> listOf(
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$pkg")),
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+                intent,
+            )
             else -> listOf(intent)
         }
         val opened = intents.any { runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
@@ -933,6 +948,13 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
         private val SECRET_CODE_ACTIONS = listOf(
             "android.telephony.action.SECRET_CODE",
             "android.provider.Telephony.SECRET_CODE",
+        )
+        private val PILL_PREF_KEYS = setOf(
+            "floatingCallPill",
+            "callEffects",
+            "visualEffects",
+            "callGlass",
+            "callAnimations",
         )
 
         private val TONES = mapOf(

@@ -36,6 +36,9 @@ class TelecomBridge {
   /// Fires on every change to the system call log.
   VoidCallback? onCallLogChanged;
 
+  /// Fires when Telecom or the floating call pill asks the call screen to open its keypad.
+  VoidCallback? onShowDialpad;
+
   late final Stream<CallSnapshot> callState = _events.receiveBroadcastStream().map(
     (e) => CallSnapshot.fromMap(e as Map<Object?, Object?>),
   );
@@ -50,6 +53,8 @@ class TelecomBridge {
         onContactAction?.call(call.arguments as Map<Object?, Object?>);
       case 'onCallLogChanged':
         onCallLogChanged?.call();
+      case 'onShowDialpad':
+        onShowDialpad?.call();
     }
   }
 
@@ -69,6 +74,12 @@ class TelecomBridge {
 
   Future<Map<Object?, Object?>?> consumeContactAction() =>
       _methods.invokeMapMethod<Object?, Object?>('consumeContactAction');
+
+  /// Whether the call screen should open its DTMF keypad right away (returned once).
+  Future<bool> consumeShowDialpad() async => await _methods.invokeMethod<bool>('consumeShowDialpad') ?? false;
+
+  /// Whether Android allows this app to draw `SYSTEM_ALERT_WINDOW` overlays (Display over other apps).
+  Future<bool> canDrawOverlays() async => await _methods.invokeMethod<bool>('canDrawOverlays') ?? false;
 
   /// Android's photo picker; returns the picked photo as upright JPEG bytes, or null. Large, to crop from:
   /// pass it through `cropPhoto` (Move and scale) before saving it.

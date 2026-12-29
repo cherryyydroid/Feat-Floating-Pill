@@ -834,5 +834,9 @@
   "vaultImport": "Importer dans le coffre",
   "vaultExportMessage": "Le fichier exporté n'est pas chiffré : toute personne qui l'a peut lire ces contacts.",
   "vaultUninstallNote": "Le coffre est gardé uniquement sur ce téléphone, chiffré, et n'est jamais sauvegardé. Désinstaller One Dialer ou effacer ses données le supprime : exportez-le d'abord.",
-  "appLockedHint": "Utilisez votre empreinte, votre visage ou le verrouillage de l'écran pour l'ouvrir"
+  "appLockedHint": "Utilisez votre empreinte, votre visage ou le verrouillage de l'écran pour l'ouvrir",
+  "floatingCallPill": "Bulle d'appel flottante",
+  "floatingCallPillSubtitle": "Afficher une bulle lorsque l'appel est réduit",
+  "floatingCallPillPermission": "Requiert l'autorisation Superposer aux autres applis",
+  "floatingCallPillPermissionDenied": "Autorisez la superposition aux autres applis pour activer"
 }

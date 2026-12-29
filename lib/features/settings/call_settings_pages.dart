@@ -9,6 +9,7 @@ import '../../theme/one_ui_theme.dart';
 import '../../widgets/one_ui_group_card.dart';
 import '../../widgets/one_ui_radio.dart';
 import '../../widgets/one_ui_switch.dart';
+import '../../widgets/one_ui_toast.dart';
 import '../../widgets/select_mark.dart';
 import '../../widgets/showcase_picker.dart';
 import '../in_call/call_background.dart';
@@ -36,6 +37,7 @@ class _CallSettings {
       if (s['announceBluetooth'] case final bool v) announceBluetooth.value = v;
       if (s['announceWired'] case final bool v) announceWired.value = v;
       if (s['flashOnCall'] case final bool v) flash.value = v;
+      if (s['floatingCallPill'] case final bool v) floatingPill.value = v;
     });
   }
 
@@ -50,6 +52,7 @@ class _CallSettings {
   final announceBluetooth = ValueNotifier(true);
   final announceWired = ValueNotifier(true);
   final flash = ValueNotifier(false);
+  final floatingPill = ValueNotifier(false);
 
   bool _disposed = false;
 
@@ -67,6 +70,7 @@ class _CallSettings {
       announceBluetooth,
       announceWired,
       flash,
+      floatingPill,
     ]) {
       n.dispose();
     }
@@ -147,7 +151,7 @@ class IncomingCallRemindersScreen extends StatefulWidget {
   State<IncomingCallRemindersScreen> createState() => _IncomingCallRemindersScreenState();
 }
 
-class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScreen> {
+class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScreen> with WidgetsBindingObserver {
   final _settings = _CallSettings();
 
   /// Skins with their own flash notification, where ours would blink on top of it.
@@ -164,9 +168,15 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
   /// Only some realme models' Live Alerts take other apps, so there the row says so (opt-in, off by default).
   bool _realme = false;
 
+  /// Whether Android allows `SYSTEM_ALERT_WINDOW` for the floating call pill.
+  bool _overlayAllowed = false;
+  bool _waitingForOverlay = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkOverlay();
     DeviceInfoPlugin().androidInfo.then((info) {
       final brand = '${info.manufacturer} ${info.brand}'.toLowerCase();
       final maker = info.manufacturer.toLowerCase();
@@ -182,6 +192,53 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
     }, onError: (_) {}); // not on Android (tests)
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkOverlay(fromSettings: _waitingForOverlay);
+  }
+
+  Future<void> _checkOverlay({bool fromSettings = false}) async {
+    final allowed = await TelecomBridge.instance.canDrawOverlays();
+    if (!mounted) return;
+    setState(() {
+      _overlayAllowed = allowed;
+      _waitingForOverlay = false;
+    });
+    if (fromSettings) {
+      if (allowed) {
+        _settings.set(_settings.floatingPill, 'floatingCallPill', true);
+      } else {
+        OneUIToast.show(context, context.l10n.floatingCallPillPermissionDenied);
+      }
+    }
+  }
+
+  Future<void> _toggleFloatingPill(bool on) async {
+    if (!on) {
+      _settings.set(_settings.floatingPill, 'floatingCallPill', false);
+      return;
+    }
+    final allowed = await TelecomBridge.instance.canDrawOverlays();
+    if (!mounted) return;
+    if (allowed) {
+      setState(() => _overlayAllowed = true);
+      _settings.set(_settings.floatingPill, 'floatingCallPill', true);
+      return;
+    }
+    setState(() {
+      _overlayAllowed = false;
+      _waitingForOverlay = true;
+    });
+    try {
+      await TelecomBridge.instance.openSystemSettings('overlay');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _waitingForOverlay = false);
+        OneUIToast.show(context, context.l10n.settingNotAvailable);
+      }
+    }
+  }
+
   static Map<String, String> _announce(AppLocalizations l10n) => {
     'off': l10n.off,
     'always': l10n.always,
@@ -190,6 +247,7 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.dispose();
     super.dispose();
   }
@@ -265,6 +323,27 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
               ),
             ],
           ),
+        ValueListenableBuilder(
+          valueListenable: _settings.floatingPill,
+          builder: (context, on, _) {
+            final active = on && _overlayAllowed;
+            return OneUIGroupCard(
+              items: [
+                OneUIGroupItem(
+                  title: context.l10n.floatingCallPill,
+                  subtitle: _overlayAllowed
+                      ? context.l10n.floatingCallPillSubtitle
+                      : context.l10n.floatingCallPillPermission,
+                  onTap: () => _toggleFloatingPill(!active),
+                  trailing: OneUISwitch(
+                    value: active,
+                    onChanged: _toggleFloatingPill,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         ValueListenableBuilder(
           valueListenable: _settings.announce,
           builder: (context, announce, _) => OneUIGroupCard(

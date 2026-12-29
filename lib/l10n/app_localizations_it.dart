@@ -2908,4 +2908,19 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Usa impronta, volto o blocco schermo per aprirlo';
+
+  @override
+  String get floatingCallPill => 'Pillola chiamata fluttuante';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Mostra una pillola fluttuante quando riduci la chiamata';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Richiede l\'autorizzazione Mostra sopra altre app';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Consenti Mostra sopra altre app per attivarla';
 }
