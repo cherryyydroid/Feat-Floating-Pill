@@ -17,9 +17,11 @@ object FloatingPillRules {
     /** Exact left-to-right order of the 5 strictly separate floating expanded components. */
     val EXPANDED_COMPONENTS = listOf("photo", "info", "mute", "speaker", "end")
 
-    /** Horizontal offset slider bounds (dp) for fine-tuning alignment beside the status bar clock. */
+    /** Horizontal and vertical offset slider bounds (dp) for fine-tuning alignment beside the clock. */
     const val OFFSET_MIN_DP = -48
     const val OFFSET_MAX_DP = 120
+    const val OFFSET_Y_MIN_DP = -12
+    const val OFFSET_Y_MAX_DP = 12
     const val DEFAULT_CLOCK_CLEARANCE_DP = 64
     const val CLOCK_GAP_DP = 8
     /** Default horizontal start (~28.5% from left edge) matching OxygenOS recorder pill beside clock on CPH2381. */
@@ -30,6 +32,11 @@ object FloatingPillRules {
     const val MIN_PILL_BADGE_DP = 20f
     const val MIN_PILL_MIN_DP = 78f
     const val MIN_PILL_MAX_DP = 104f
+
+    enum class ColorSource {
+        WALLPAPER_THEME,
+        LIVE_SCREEN,
+    }
 
     data class ExpandedRowLayout(
         val marginDp: Float,
@@ -106,6 +113,10 @@ object FloatingPillRules {
         return animationsEnabled && !powerSaveMode && effectsLevel == "full"
     }
 
+    /** Picks live screen regional color melt only when opt-in session is active and valid samples exist. */
+    fun resolveColorSource(projectionActive: Boolean, hasLiveSample: Boolean): ColorSource =
+        if (projectionActive && hasLiveSample) ColorSource.LIVE_SCREEN else ColorSource.WALLPAPER_THEME
+
     /** Selects the overlay window host: privacy-locked AccessibilityService first, then fallback. */
     fun selectOverlayMode(
         enabled: Boolean,
@@ -129,6 +140,9 @@ object FloatingPillRules {
 
     /** Clamps the user's horizontal status bar alignment slider offset. */
     fun clampOffsetDp(offsetDp: Int): Int = offsetDp.coerceIn(OFFSET_MIN_DP, OFFSET_MAX_DP)
+
+    /** Clamps the user's vertical fine-tuning slider offset (`-12 dp` to `+12 dp`). */
+    fun clampOffsetYDp(offsetYDp: Int): Int = offsetYDp.coerceIn(OFFSET_Y_MIN_DP, OFFSET_Y_MAX_DP)
 
     /**
      * Computes non-draggable horizontal X for the minimized pill inside the status bar beside
@@ -155,13 +169,72 @@ object FloatingPillRules {
         return desired.coerceIn(minSafeX, maxSafeX)
     }
 
-    /** Centers the minimized pill vertically inside [statusBarHeightPx]. */
-    fun statusBarPillY(statusBarHeightPx: Int, pillHeightPx: Int): Int =
-        ((statusBarHeightPx - pillHeightPx) / 2).coerceAtLeast(0)
+    /** Centers the minimized pill vertically inside [statusBarHeightPx], shifted by [offsetYPx]. */
+    fun statusBarPillY(statusBarHeightPx: Int, pillHeightPx: Int, offsetYPx: Int = 0): Int =
+        (((statusBarHeightPx - pillHeightPx) / 2) + offsetYPx).coerceAtLeast(0)
 
-    /** Anchors the fallback `TYPE_APPLICATION_OVERLAY` pill flush below the status bar. */
-    fun fallbackPillY(statusBarHeightPx: Int, topGapPx: Int): Int =
-        (statusBarHeightPx + topGapPx).coerceAtLeast(0)
+    /** Anchors the fallback `TYPE_APPLICATION_OVERLAY` pill flush below the status bar, shifted by [offsetYPx]. */
+    fun fallbackPillY(statusBarHeightPx: Int, topGapPx: Int, offsetYPx: Int = 0): Int =
+        (statusBarHeightPx + topGapPx + offsetYPx).coerceAtLeast(0)
+
+    /**
+     * Averages 3 regional swatches (top-left, upper-center, right/lower) from a tiny downsampled
+     * RAM-only ARGB frame buffer. Zero disk writes and reusable [out] buffer for zero GC churn.
+     */
+    fun sampleRegionalColors(
+        argbPixels: IntArray,
+        width: Int,
+        height: Int,
+        out: IntArray = IntArray(3),
+    ): Boolean {
+        if (width <= 0 || height <= 0 || argbPixels.size < width * height || out.size < 3) return false
+        var rA = 0L; var gA = 0L; var bA = 0L; var cA = 0L
+        var rB = 0L; var gB = 0L; var bB = 0L; var cB = 0L
+        var rC = 0L; var gC = 0L; var bC = 0L; var cC = 0L
+        val bandH = (height / 2).coerceAtLeast(1)
+        val thirdW = (width / 3).coerceAtLeast(1)
+        for (y in 0 until height) {
+            val rowOff = y * width
+            for (x in 0 until width) {
+                val px = argbPixels[rowOff + x]
+                val r = (px ushr 16) and 0xFF
+                val g = (px ushr 8) and 0xFF
+                val b = px and 0xFF
+                when {
+                    y < bandH && x < thirdW -> {
+                        rA += r; gA += g; bA += b; cA++
+                    }
+                    y < bandH && x < thirdW * 2 -> {
+                        rB += r; gB += g; bB += b; cB++
+                    }
+                    else -> {
+                        rC += r; gC += g; bC += b; cC++
+                    }
+                }
+            }
+        }
+        if (cA == 0L && cB == 0L && cC == 0L) return false
+        fun pack(r: Long, g: Long, b: Long, c: Long): Int =
+            if (c > 0L) (0xFF shl 24) or (((r / c).toInt()) shl 16) or (((g / c).toInt()) shl 8) or (b / c).toInt()
+            else 0xFF8FA8C8.toInt()
+        out[0] = pack(rA, gA, bA, cA)
+        out[1] = if (cB > 0L) pack(rB, gB, bB, cB) else out[0]
+        out[2] = if (cC > 0L) pack(rC, gC, bC, cC) else out[1]
+        return true
+    }
+
+    /** Linearly interpolates two packed ARGB colors for smooth 120Hz molten color blending. */
+    fun lerpArgb(from: Int, to: Int, t: Float): Int {
+        val f = t.coerceIn(0f, 1f)
+        val a = (((from ushr 24) and 0xFF) + (((to ushr 24) and 0xFF) - ((from ushr 24) and 0xFF)) * f).roundToInt()
+        val r = (((from ushr 16) and 0xFF) + (((to ushr 16) and 0xFF) - ((from ushr 16) and 0xFF)) * f).roundToInt()
+        val g = (((from ushr 8) and 0xFF) + (((to ushr 8) and 0xFF) - ((from ushr 8) and 0xFF)) * f).roundToInt()
+        val b = ((from and 0xFF) + ((to and 0xFF) - (from and 0xFF)) * f).roundToInt()
+        return (a.coerceIn(0, 255) shl 24) or
+            (r.coerceIn(0, 255) shl 16) or
+            (g.coerceIn(0, 255) shl 8) or
+            b.coerceIn(0, 255)
+    }
 
     /**
      * Proportional sizing for the 5 strictly separate freestanding expanded components in one

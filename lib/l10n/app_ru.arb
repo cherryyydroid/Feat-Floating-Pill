@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "В строке состояния",
   "floatingCallPillStatusBarOn": "Включено рядом с часами",
   "floatingCallPillStatusBarHint": "Включите «Окно вызова One Dialer» в Спец. возможностях. Для APK вне магазина на Android 14 сначала откройте О приложении › Разрешить ограниченные настройки.",
-  "floatingCallPillOffset": "Смещение по горизонтали"
+  "floatingCallPillOffset": "Смещение по горизонтали",
+  "floatingCallPillOffsetY": "Смещение по вертикали",
+  "floatingCallPillLiveMelt": "Живой цвет экрана и видео",
+  "floatingCallPillLiveMeltSubtitle": "Разовый сеанс только в ОЗУ (без записи). При остановке возвращается к обоям.",
+  "floatingCallPillLiveMeltDenied": "Живой цвет отключён; используются цвета обоев"
 }

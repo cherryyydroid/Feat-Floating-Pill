@@ -2944,4 +2944,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Décalage horizontal';
+
+  @override
+  String get floatingCallPillOffsetY => 'Décalage vertical';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Fusion couleur écran/vidéo';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Session optionnelle en RAM seule (aucun enregistrement). Revient au fond d\'écran à l\'arrêt.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Fusion couleur désactivée ; couleurs du fond d\'écran utilisées';
 }

@@ -2944,4 +2944,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Ajuste horizontal';
+
+  @override
+  String get floatingCallPillOffsetY => 'Ajuste vertical';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Fusión de color en pantalla/vídeo';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Sesión opcional solo en RAM (sin grabar). Vuelve al fondo de pantalla al detenerse.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Fusión de color desactivada; usando colores del fondo';
 }

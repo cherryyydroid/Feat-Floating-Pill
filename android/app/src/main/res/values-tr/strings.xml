@@ -39,4 +39,7 @@
     <string name="pill_a11y_service_label">One Dialer Arama Balonu</string>
     <string name="pill_a11y_service_summary">Küçültülmüş balonu durum çubuğunda saatin yanında gösterir</string>
     <string name="pill_a11y_service_description">Yalnızca küçültülmüş arama balonunu durum çubuğunda saatin yanında göstermek için kullanılır. Ekran içeriğini okumaz, olay yakalamaz ve etkinlik kaydetmez.</string>
+    <string name="pill_live_melt_channel">Canlı renk geçişi</string>
+    <string name="pill_live_melt_notification_title">Canlı cam renk geçişi etkin</string>
+    <string name="pill_live_melt_notification_text">Bu oturum için yalnızca RAM\'de küçük renk örnekleri alır. Kayıt veya depolama yapılmaz.</string>
 </resources>

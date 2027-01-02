@@ -82,7 +82,7 @@ object FloatingCallPill {
     private const val EDGE_MARGIN_DP = 6f
     private const val FALLBACK_TOP_GAP_DP = 4f
     private const val EXPANDED_TOP_GAP_DP = 8f
-    private const val END_TINT_MIX = 0.62f
+    private const val END_TINT_MIX = SemiMercuryGlassSurface.END_TINT_MIX
     private const val MIN_BADGE_GAP_DP = 6f
     private const val MIN_BADGE_INSET_DP = 2f
     private const val MIN_END_PADDING_DP = 10f
@@ -138,10 +138,17 @@ object FloatingCallPill {
     private var wallpaperColors: WallpaperColors? = null
     private var palette: MercuryPalette? = null
 
+    // Opt-in RAM-only live screen regional color melt (null whenever session is off/stopped).
+    @Volatile
+    private var targetLiveColors: IntArray? = null
+    private var currentLiveColors: IntArray? = null
+    private var liveColorMelting = false
+
     // Style & settings
     private var effectsLevel = "full"
     private var animationsEnabled = true
     private var offsetDp = 0
+    private var offsetYDp = 0
     private var powerSaveMode = false
     private var lastDisplayedSecond = -1L
 
@@ -166,6 +173,31 @@ object FloatingCallPill {
     private var watchersRegistered = false
     private var wallpaperListenerRegistered = false
     private var configCallbacks: ComponentCallbacks? = null
+
+    /** Receives 3 RAM-sampled regional ARGB swatches from the opt-in [LiveColorMeltService]. */
+    fun onLiveScreenColors(colorA: Int, colorB: Int, colorC: Int) {
+        val next = intArrayOf(colorA, colorB, colorC)
+        main.post {
+            targetLiveColors = next
+            if (currentLiveColors == null) {
+                currentLiveColors = next.copyOf()
+                appContext?.let { rebuildPalette(it) }
+            }
+            liveColorMelting = true
+            syncTickerState()
+        }
+    }
+
+    /** Clears live screen colors and falls back silently to wallpaper/photo/theme palette. */
+    fun onLiveScreenColorsStopped() {
+        main.post {
+            targetLiveColors = null
+            currentLiveColors = null
+            liveColorMelting = false
+            appContext?.let { rebuildPalette(it) }
+            syncTickerState()
+        }
+    }
 
     private val wallpaperListener = WallpaperManager.OnColorsChangedListener { colors, which ->
         if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
@@ -222,6 +254,27 @@ object FloatingCallPill {
             moving = muteActiveSpring.step(dt, stiffness = 540f, damping = 34f) || moving
             moving = speakerActiveSpring.step(dt, stiffness = 540f, damping = 34f) || moving
 
+            val target = targetLiveColors
+            val cur = currentLiveColors
+            var colorsMoving = false
+            if (target != null && cur != null && target.size >= 3 && cur.size >= 3) {
+                val blend = (dt * 6.5f).coerceIn(0f, 1f)
+                for (i in 0..2) {
+                    val nextCol = FloatingPillRules.lerpArgb(cur[i], target[i], blend)
+                    if (nextCol != cur[i]) {
+                        cur[i] = nextCol
+                        colorsMoving = true
+                    }
+                }
+                if (colorsMoving) {
+                    palette = MercuryPalette.fromEnvironment(ctx, wallpaperColors, currentPhotoPalette, cur)
+                    applyAdaptiveColors()
+                }
+                liveColorMelting = colorsMoving
+            } else {
+                liveColorMelting = false
+            }
+
             applyGpuFrame(ctx)
 
             if (collapsingOut && !moving && morphSpring.value <= 0.01f) {
@@ -236,7 +289,7 @@ object FloatingCallPill {
                     powerSaveMode = powerSaveMode,
                     effectsLevel = effectsLevel,
                     animationsEnabled = animationsEnabled,
-                    morphing = moving || collapsingOut,
+                    morphing = moving || collapsingOut || liveColorMelting,
                 )
             ) {
                 choreographer.postFrameCallback(this)
@@ -406,6 +459,7 @@ object FloatingCallPill {
         }.getOrDefault(1f)
         animationsEnabled = userAnim && systemScale > 0f && effectsLevel != "off"
         offsetDp = FloatingPillRules.clampOffsetDp((prefs["floatingPillOffsetDp"] as? Number)?.toInt() ?: 0)
+        offsetYDp = FloatingPillRules.clampOffsetYDp((prefs["floatingPillOffsetYDp"] as? Number)?.toInt() ?: 0)
     }
 
     private fun fastDeviceTier(context: Context): String {
@@ -423,7 +477,7 @@ object FloatingCallPill {
     }
 
     private fun rebuildPalette(app: Context, notify: Boolean = true) {
-        palette = MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        palette = MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette, currentLiveColors)
         if (notify) {
             applyAdaptiveColors()
             invalidateGlassViews()
@@ -522,7 +576,11 @@ object FloatingCallPill {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         }
 
-        val yTop = FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, EXPANDED_TOP_GAP_DP))
+        val yTop = FloatingPillRules.fallbackPillY(
+            metrics.statusBarHeight,
+            dp(density, EXPANDED_TOP_GAP_DP),
+            dp(density, offsetYDp.toFloat()),
+        )
         val params = WindowManager.LayoutParams(
             metrics.width,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -978,7 +1036,7 @@ object FloatingCallPill {
             speakerActiveSpring.snapTo(speakerActiveSpring.target)
         }
 
-        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette, currentLiveColors)
         muteGlyph?.update(Glyph.MUTE, if (muted) 0xEB10141A.toInt() else p.iconColor)
         muteView?.contentDescription = res.getString(if (muted) R.string.pill_unmute else R.string.pill_mute)
 
@@ -1039,19 +1097,24 @@ object FloatingCallPill {
 
     private fun applyAdaptiveColors() {
         val app = appContext ?: return
-        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette, currentLiveColors)
+        val shadowColor = if (p.isLight) 0x55FFFFFF.toInt() else 0x80000000.toInt()
+        val shadowRadius = 2.5f * app.resources.displayMetrics.density
         minTimerText?.setTextColor(p.textPrimary)
+        minTimerText?.setShadowLayer(shadowRadius, 0f, 0.5f, shadowColor)
         infoNameText?.setTextColor(p.textPrimary)
+        infoNameText?.setShadowLayer(shadowRadius, 0f, 0.5f, shadowColor)
         infoStatusText?.setTextColor(p.textSecondary)
+        infoStatusText?.setShadowLayer(shadowRadius, 0f, 0.5f, shadowColor)
         val muted = muteActiveSpring.target > 0.5f
         val routeActive = speakerActiveSpring.target > 0.5f
         muteGlyph?.update(Glyph.MUTE, if (muted) 0xEB10141A.toInt() else p.iconColor)
         speakerGlyph?.update(speakerGlyph?.glyph ?: Glyph.SPEAKER, if (routeActive) 0xEB10141A.toInt() else p.iconColor)
-        endGlyph?.update(Glyph.END_CALL, 0xF8FFFFFF.toInt())
+        endGlyph?.update(Glyph.END_CALL, 0xFAFFFFFF.toInt())
     }
 
     private fun applyGpuFrame(app: Context) {
-        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette, currentLiveColors)
         val weight = FloatingPillRules.shaderEffectsWeight(effectsLevel)
 
         // Check timer update once per second without per-frame layout churn.
@@ -1105,7 +1168,7 @@ object FloatingCallPill {
     private fun syncTickerState() {
         val app = appContext ?: return stopTicker()
         val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive ?: true
-        val morphing = collapsingOut ||
+        val morphing = collapsingOut || liveColorMelting ||
             morphSpring.velocity != 0f || morphSpring.value != morphSpring.target ||
             minPressSpring.value != minPressSpring.target ||
             photoPressSpring.value != photoPressSpring.target ||
@@ -1188,7 +1251,11 @@ object FloatingCallPill {
                 runCatching { wm.updateViewLayout(view, params) }
             }
         } else {
-            val yTop = FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, EXPANDED_TOP_GAP_DP))
+            val yTop = FloatingPillRules.fallbackPillY(
+                metrics.statusBarHeight,
+                dp(density, EXPANDED_TOP_GAP_DP),
+                dp(density, offsetYDp.toFloat()),
+            )
             if (params.width != metrics.width || params.y != yTop) {
                 params.width = metrics.width
                 params.y = yTop
@@ -1206,6 +1273,7 @@ object FloatingCallPill {
         val edgeMargin = dp(density, EDGE_MARGIN_DP)
         val clockClearance = dp(density, FloatingPillRules.DEFAULT_CLOCK_CLEARANCE_DP.toFloat())
         val offsetPx = dp(density, offsetDp.toFloat())
+        val offsetYPx = dp(density, offsetYDp.toFloat())
         val x = FloatingPillRules.statusBarPillX(
             cutoutRightPx = metrics.cutoutLeftRightPx,
             clockClearancePx = clockClearance,
@@ -1215,9 +1283,9 @@ object FloatingCallPill {
             edgeMarginPx = edgeMargin,
         )
         val y = if (currentMode == OverlayMode.ACCESSIBILITY_STATUS_BAR) {
-            FloatingPillRules.statusBarPillY(metrics.statusBarHeight, pillH)
+            FloatingPillRules.statusBarPillY(metrics.statusBarHeight, pillH, offsetYPx)
         } else {
-            FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, FALLBACK_TOP_GAP_DP))
+            FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, FALLBACK_TOP_GAP_DP), offsetYPx)
         }
         return x to y
     }

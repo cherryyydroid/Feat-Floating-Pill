@@ -39,4 +39,7 @@
     <string name="pill_a11y_service_label">Píldora One Dialer</string>
     <string name="pill_a11y_service_summary">Muestra la píldora minimizada junto al reloj</string>
     <string name="pill_a11y_service_description">Se usa solo para colocar la píldora minimizada en la barra de estado junto al reloj. No lee la pantalla, no captura eventos ni registra actividad.</string>
+    <string name="pill_live_melt_channel">Fusión de color en vivo</string>
+    <string name="pill_live_melt_notification_title">Fusión de color en vivo activa</string>
+    <string name="pill_live_melt_notification_text">Muestrea colores mínimos solo en RAM para esta sesión. No se graba ni guarda nada.</string>
 </resources>

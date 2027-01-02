@@ -2920,4 +2920,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Yatay kaydırma';
+
+  @override
+  String get floatingCallPillOffsetY => 'Dikey kaydırma';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Canlı ekran/video renk geçişi';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'İsteğe bağlı RAM oturumu (kayıt yok). Durunca duvar kâğıdı renklerine döner.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Canlı renk geçişi kapalı kaldı; duvar kâğıdı renkleri kullanılıyor';
 }

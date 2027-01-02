@@ -210,4 +210,66 @@ class FloatingPillRulesTest {
         assertNull(fallback.modeId)
         assertEquals(60f, fallback.refreshRate, 0.01f)
     }
+
+    @Test
+    fun transparentShaderDefaultsArePelliTransparent() {
+        assertTrue(SemiMercuryGlassSurface.BASE_ALPHA_DARK <= 0.25f)
+        assertTrue(SemiMercuryGlassSurface.BASE_ALPHA_LIGHT <= 0.20f)
+        assertTrue(SemiMercuryGlassSurface.END_TINT_ALPHA <= 0.35f)
+        assertTrue(SemiMercuryGlassSurface.MIN_ALPHA <= 0.12f)
+        assertTrue(SemiMercuryGlassSurface.MAX_ALPHA <= 0.55f)
+        assertTrue(SemiMercuryGlassSurface.END_TINT_MIX in 0.45f..0.60f)
+    }
+
+    @Test
+    fun verticalOffsetClampsAndShiftsStatusAndFallbackY() {
+        assertEquals(-12, FloatingPillRules.OFFSET_Y_MIN_DP)
+        assertEquals(12, FloatingPillRules.OFFSET_Y_MAX_DP)
+        assertEquals(-12, FloatingPillRules.clampOffsetYDp(-30))
+        assertEquals(12, FloatingPillRules.clampOffsetYDp(25))
+        assertEquals(-4, FloatingPillRules.clampOffsetYDp(-4))
+
+        assertEquals(6, FloatingPillRules.statusBarPillY(statusBarHeightPx = 108, pillHeightPx = 72, offsetYPx = -12))
+        assertEquals(0, FloatingPillRules.statusBarPillY(statusBarHeightPx = 108, pillHeightPx = 72, offsetYPx = -40))
+        assertEquals(30, FloatingPillRules.statusBarPillY(statusBarHeightPx = 108, pillHeightPx = 72, offsetYPx = 12))
+        assertEquals(128, FloatingPillRules.fallbackPillY(statusBarHeightPx = 108, topGapPx = 12, offsetYPx = 8))
+        assertEquals(0, FloatingPillRules.fallbackPillY(statusBarHeightPx = 10, topGapPx = 4, offsetYPx = -30))
+    }
+
+    @Test
+    fun liveColorMeltFallbackSamplingAndLerp() {
+        assertEquals(
+            FloatingPillRules.ColorSource.WALLPAPER_THEME,
+            FloatingPillRules.resolveColorSource(projectionActive = false, hasLiveSample = true),
+        )
+        assertEquals(
+            FloatingPillRules.ColorSource.WALLPAPER_THEME,
+            FloatingPillRules.resolveColorSource(projectionActive = true, hasLiveSample = false),
+        )
+        assertEquals(
+            FloatingPillRules.ColorSource.LIVE_SCREEN,
+            FloatingPillRules.resolveColorSource(projectionActive = true, hasLiveSample = true),
+        )
+
+        val out = IntArray(3)
+        assertFalse(FloatingPillRules.sampleRegionalColors(IntArray(0), 0, 0, out))
+
+        // 6x2 frame: top-left red, top-center green, top-right + bottom blue.
+        val red = 0xFFFF0000.toInt()
+        val green = 0xFF00FF00.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val pixels = intArrayOf(
+            red, red, green, green, blue, blue,
+            blue, blue, blue, blue, blue, blue,
+        )
+        assertTrue(FloatingPillRules.sampleRegionalColors(pixels, width = 6, height = 2, out = out))
+        assertEquals(red, out[0])
+        assertEquals(green, out[1])
+        assertEquals(blue, out[2])
+
+        val mid = FloatingPillRules.lerpArgb(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.5f)
+        assertEquals(0xFF808080.toInt(), mid)
+        assertEquals(red, FloatingPillRules.lerpArgb(red, blue, -1f))
+        assertEquals(blue, FloatingPillRules.lerpArgb(red, blue, 2f))
+    }
 }

@@ -33,36 +33,56 @@ data class MercuryPalette(
             context: Context,
             wallpaperColors: WallpaperColors? = readWallpaperColors(context),
             photoPalette: Pair<Int, Int>? = null,
+            liveColors: IntArray? = null,
         ): MercuryPalette {
             val nightMode = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
             val hints = wallpaperColors?.colorHints ?: 0
             val wallpaperLight = (hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0
-            val isLight = !nightMode || wallpaperLight
 
-            val wpA = wallpaperColors?.primaryColor?.toArgb() ?: DEFAULT_A
-            val wpB = wallpaperColors?.secondaryColor?.toArgb() ?: blend(wpA, DEFAULT_B, 0.45f)
-            val wpC = wallpaperColors?.tertiaryColor?.toArgb() ?: blend(wpB, DEFAULT_C, 0.4f)
+            val useLive = FloatingPillRules.resolveColorSource(
+                projectionActive = liveColors != null,
+                hasLiveSample = liveColors != null && liveColors.size >= 3,
+            ) == FloatingPillRules.ColorSource.LIVE_SCREEN
 
-            val colorA = if (photoPalette != null) blend(wpA, photoPalette.first, 0.55f) else wpA
-            val colorB = wpB
-            val colorC = if (photoPalette != null) blend(wpC, photoPalette.second, 0.58f) else wpC
+            val rawA: Int
+            val rawB: Int
+            val rawC: Int
+            val isLight: Boolean
+            if (useLive && liveColors != null) {
+                rawA = liveColors[0]
+                rawB = liveColors[1]
+                rawC = liveColors[2]
+                val avgLum = (luminance(rawA) + luminance(rawB) + luminance(rawC)) / 3f
+                isLight = avgLum > 158f
+            } else {
+                val wpA = wallpaperColors?.primaryColor?.toArgb() ?: DEFAULT_A
+                val wpB = wallpaperColors?.secondaryColor?.toArgb() ?: blend(wpA, DEFAULT_B, 0.45f)
+                val wpC = wallpaperColors?.tertiaryColor?.toArgb() ?: blend(wpB, DEFAULT_C, 0.4f)
+                rawA = if (photoPalette != null) blend(wpA, photoPalette.first, 0.55f) else wpA
+                rawB = wpB
+                rawC = if (photoPalette != null) blend(wpC, photoPalette.second, 0.58f) else wpC
+                isLight = !nightMode || wallpaperLight
+            }
 
-            // Adaptive high-contrast typography and icons for both light and dark surfaces.
-            val textPrimary = if (isLight) 0xEB10141A.toInt() else 0xF5FFFFFF.toInt()
-            val textSecondary = if (isLight) 0xC2202630.toInt() else 0xC7FFFFFF.toInt()
-            val iconColor = if (isLight) 0xEB12161E.toInt() else 0xF5FFFFFF.toInt()
+            // Adaptive high-contrast typography and icons for pelli-transparent glass over live content.
+            val textPrimary = if (isLight) 0xF010141A.toInt() else 0xFAFFFFFF.toInt()
+            val textSecondary = if (isLight) 0xCC1E242E.toInt() else 0xD6FFFFFF.toInt()
+            val iconColor = if (isLight) 0xF012161E.toInt() else 0xFAFFFFFF.toInt()
 
             return MercuryPalette(
-                colorA = soften(colorA, isLight),
-                colorB = soften(colorB, isLight),
-                colorC = soften(colorC, isLight),
+                colorA = soften(rawA, isLight),
+                colorB = soften(rawB, isLight),
+                colorC = soften(rawC, isLight),
                 isLight = isLight,
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
                 iconColor = iconColor,
             )
         }
+
+        private fun luminance(argb: Int): Float =
+            0.299f * Color.red(argb) + 0.587f * Color.green(argb) + 0.114f * Color.blue(argb)
 
         fun readWallpaperColors(context: Context): WallpaperColors? = runCatching {
             val wm = WallpaperManager.getInstance(context)

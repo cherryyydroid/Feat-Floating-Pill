@@ -30,6 +30,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Optional floating call pill shown when the active call screen is minimized -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Opt-in, session-scoped Live screen/video color melt for the floating call pill -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- No ads: drop the Advertising ID and ad-attribution permissions Firebase merges in -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
@@ -161,6 +164,12 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/call_pill_overlay_service" />
         </service>
+
+        <!-- Opt-in, session-scoped foreground service for Live screen/video color melt -->
+        <service
+            android:name=".telecom.LiveColorMeltService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <receiver
             android:name=".telecom.CallActionReceiver"

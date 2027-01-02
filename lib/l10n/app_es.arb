@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "En la barra de estado",
   "floatingCallPillStatusBarOn": "Activada junto al reloj",
   "floatingCallPillStatusBarHint": "Activa Píldora One Dialer en Accesibilidad. Para APK externos en Android 14, abre primero Info. de la app › Permitir ajustes restringidos.",
-  "floatingCallPillOffset": "Ajuste horizontal"
+  "floatingCallPillOffset": "Ajuste horizontal",
+  "floatingCallPillOffsetY": "Ajuste vertical",
+  "floatingCallPillLiveMelt": "Fusión de color en pantalla/vídeo",
+  "floatingCallPillLiveMeltSubtitle": "Sesión opcional solo en RAM (sin grabar). Vuelve al fondo de pantalla al detenerse.",
+  "floatingCallPillLiveMeltDenied": "Fusión de color desactivada; usando colores del fondo"
 }

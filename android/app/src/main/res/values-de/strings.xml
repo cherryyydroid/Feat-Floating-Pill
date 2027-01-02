@@ -39,4 +39,7 @@
     <string name="pill_a11y_service_label">One Dialer Anrufpille</string>
     <string name="pill_a11y_service_summary">Zeigt die minimierte Pille neben der Uhr in der Statusleiste</string>
     <string name="pill_a11y_service_description">Wird nur verwendet, um die minimierte Anrufpille in der Statusleiste neben der Uhr anzuzeigen. Liest keine Bildschirminhalte, erfasst keine Ereignisse und protokolliert nichts.</string>
+    <string name="pill_live_melt_channel">Live-Farbverlauf</string>
+    <string name="pill_live_melt_notification_title">Live-Glasfarbverlauf aktiv</string>
+    <string name="pill_live_melt_notification_text">Liest nur im RAM winzige Farbmuster für diese Sitzung. Nichts wird aufgenommen oder gespeichert.</string>
 </resources>

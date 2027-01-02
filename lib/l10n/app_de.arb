@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "Statusleisten-Position",
   "floatingCallPillStatusBarOn": "Neben der Uhr aktiviert",
   "floatingCallPillStatusBarHint": "Aktiviere „One Dialer Anrufpille“ in den Bedienungshilfen. Bei Sideload-APKs auf Android 14 zuerst App-Info › Eingeschränkte Einstellungen zulassen öffnen.",
-  "floatingCallPillOffset": "Horizontale Position"
+  "floatingCallPillOffset": "Horizontale Position",
+  "floatingCallPillOffsetY": "Vertikale Position",
+  "floatingCallPillLiveMelt": "Live-Bildschirm-/Videofarbverlauf",
+  "floatingCallPillLiveMeltSubtitle": "Optionale RAM-Sitzung (keine Aufnahme). Fällt beim Stoppen auf das Hintergrundbild zurück.",
+  "floatingCallPillLiveMeltDenied": "Live-Farbverlauf blieb aus; Hintergrundfarben aktiv"
 }

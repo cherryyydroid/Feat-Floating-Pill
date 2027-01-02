@@ -2946,4 +2946,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Horizontale Position';
+
+  @override
+  String get floatingCallPillOffsetY => 'Vertikale Position';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Live-Bildschirm-/Videofarbverlauf';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Optionale RAM-Sitzung (keine Aufnahme). Fällt beim Stoppen auf das Hintergrundbild zurück.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Live-Farbverlauf blieb aus; Hintergrundfarben aktiv';
 }

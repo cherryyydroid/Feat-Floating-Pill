@@ -101,6 +101,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     /** Set by [MainActivity]: hides the app from the recents thumbnail while App lock is on. */
     var secureSetter: ((Boolean) -> Unit)? = null
 
+    /** Set by [MainActivity]: requests one session-scoped MediaProjection consent for Live color melt. */
+    var liveColorMeltRequester: ((MethodChannel.Result) -> Unit)? = null
+
     /** Set by [InCallEngine]: returns and clears a pending request to open the in-call keypad. */
     var showDialpadConsumer: (() -> Boolean)? = null
 
@@ -207,6 +210,12 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             "isPillAccessibilityEnabled" -> result.success(
                 com.syedarhamraza.dialer.telecom.CallPillOverlayService.isEnabled(context),
             )
+            "requestLiveColorMelt" -> liveColorMeltRequester?.invoke(result)
+                ?: result.success(false)
+            "stopLiveColorMelt" -> {
+                com.syedarhamraza.dialer.telecom.LiveColorMeltService.stop(context)
+                result.success(null)
+            }
             "deleteCalls" -> {
                 val ids = call.argument<List<Number>>("ids").orEmpty().map(Number::toLong)
                 inBackground(result) { CallLogSource.delete(context, ids) }
@@ -426,7 +435,10 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 RecorderCompanion.open(context, call.argument<List<String>>("names")?.joinToString("|"), share = true)
             }
             "openRecorderSetup" -> result.success(RecorderCompanion.openSetup(context))
-            "getCallSettings" -> result.success(com.syedarhamraza.dialer.telecom.CallPrefs.read(context))
+            "getCallSettings" -> result.success(
+                com.syedarhamraza.dialer.telecom.CallPrefs.read(context) +
+                    ("floatingPillLiveColorMelt" to com.syedarhamraza.dialer.telecom.LiveColorMeltService.isRunning),
+            )
             "setCallSetting" -> {
                 val key = call.argument<String>("key")!!
                 com.syedarhamraza.dialer.telecom.CallPrefs.write(context, key, call.argument<Any>("value"))
@@ -960,6 +972,8 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
         private val PILL_PREF_KEYS = setOf(
             "floatingCallPill",
             "floatingPillOffsetDp",
+            "floatingPillOffsetYDp",
+            "floatingPillLiveColorMelt",
             "callEffects",
             "visualEffects",
             "callGlass",

@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "Durum çubuğu konumu",
   "floatingCallPillStatusBarOn": "Saatin yanında etkin",
   "floatingCallPillStatusBarHint": "Erişilebilirlik'te One Dialer Arama Balonu'nu açın. Android 14'te dışarıdan yüklenen APK'lar için önce Uygulama bilgileri › Kısıtlı ayarlara izin ver'i açın.",
-  "floatingCallPillOffset": "Yatay kaydırma"
+  "floatingCallPillOffset": "Yatay kaydırma",
+  "floatingCallPillOffsetY": "Dikey kaydırma",
+  "floatingCallPillLiveMelt": "Canlı ekran/video renk geçişi",
+  "floatingCallPillLiveMeltSubtitle": "İsteğe bağlı RAM oturumu (kayıt yok). Durunca duvar kâğıdı renklerine döner.",
+  "floatingCallPillLiveMeltDenied": "Canlı renk geçişi kapalı kaldı; duvar kâğıdı renkleri kullanılıyor"
 }

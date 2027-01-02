@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "Posizione nella barra di stato",
   "floatingCallPillStatusBarOn": "Attiva accanto all'orologio",
   "floatingCallPillStatusBarHint": "Attiva Pillola chiamata One Dialer in Accessibilità. Per APK installati manualmente su Android 14, apri prima Info app › Consenti impostazioni limitate.",
-  "floatingCallPillOffset": "Spostamento orizzontale"
+  "floatingCallPillOffset": "Spostamento orizzontale",
+  "floatingCallPillOffsetY": "Spostamento verticale",
+  "floatingCallPillLiveMelt": "Fusione colori schermo/video",
+  "floatingCallPillLiveMeltSubtitle": "Sessione facoltativa solo in RAM (nessuna registrazione). Torna allo sfondo all'arresto.",
+  "floatingCallPillLiveMeltDenied": "Fusione colori rimasta disattivata; uso i colori dello sfondo"
 }

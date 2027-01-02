@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "موضع شريط الحالة",
   "floatingCallPillStatusBarOn": "مفعّل بجانب الساعة",
   "floatingCallPillStatusBarHint": "فعّل «شريط مكالمة One Dialer» في إمكانية الوصول. لتطبيقات APK المثبتة يدوياً على Android 14 افتح معلومات التطبيق › السماح بالإعدادات المقيدة أولاً.",
-  "floatingCallPillOffset": "إزاحة أفقية"
+  "floatingCallPillOffset": "إزاحة أفقية",
+  "floatingCallPillOffsetY": "إزاحة رأسية",
+  "floatingCallPillLiveMelt": "مزج ألوان الشاشة/الفيديو",
+  "floatingCallPillLiveMeltSubtitle": "جلسة اختيارية في الذاكرة فقط (دون تسجيل). يعود لخلفية الشاشة عند الإيقاف.",
+  "floatingCallPillLiveMeltDenied": "بقي مزج الألوان متوقفاً؛ يتم استخدام ألوان الخلفية"
 }

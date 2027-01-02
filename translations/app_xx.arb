@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "Status bar placement",
   "floatingCallPillStatusBarOn": "Enabled beside the clock",
   "floatingCallPillStatusBarHint": "Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.",
-  "floatingCallPillOffset": "Horizontal offset"
+  "floatingCallPillOffset": "Horizontal offset",
+  "floatingCallPillOffsetY": "Vertical offset",
+  "floatingCallPillLiveMelt": "Live screen/video color melt",
+  "floatingCallPillLiveMeltSubtitle": "Opt-in session: samples a tiny frame in RAM only (no recording). Falls back to wallpaper when stopped.",
+  "floatingCallPillLiveMeltDenied": "Live color melt stayed off; using wallpaper colors"
 }

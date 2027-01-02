@@ -32,8 +32,10 @@ class DialerInCallService : InCallService() {
     private var pocketGuard = false
     private val handler = Handler(Looper.getMainLooper())
     private val onCallsChanged = {
-        CallNotifications.updateOngoing(this, CallManager.all())
+        val calls = CallManager.all()
+        CallNotifications.updateOngoing(this, calls)
         FloatingCallPill.update(this)
+        LiveColorMeltService.onCallsChanged(this, calls.isNotEmpty())
         updateProximity()
         RecorderCompanion.onCallsChanged(this)
     }
@@ -91,6 +93,7 @@ class DialerInCallService : InCallService() {
         CallNotifications.cancelIncoming(this)
         CallNotifications.cancelOngoing(this)
         FloatingCallPill.hide()
+        LiveColorMeltService.onCallsChanged(this, hasCalls = false)
         proximityLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
     }

@@ -61,6 +61,8 @@ List<SettingsEntry> settingsIndex(AppLocalizations l10n, {bool recorder = false,
       l10n.floatingCallPill,
       l10n.floatingCallPillStatusBarTitle,
       l10n.floatingCallPillOffset,
+      l10n.floatingCallPillOffsetY,
+      l10n.floatingCallPillLiveMelt,
       l10n.flashOnCall,
     ],
   );

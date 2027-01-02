@@ -2969,4 +2969,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Смещение по горизонтали';
+
+  @override
+  String get floatingCallPillOffsetY => 'Смещение по вертикали';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Живой цвет экрана и видео';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Разовый сеанс только в ОЗУ (без записи). При остановке возвращается к обоям.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Живой цвет отключён; используются цвета обоев';
 }

@@ -2945,4 +2945,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'إزاحة أفقية';
+
+  @override
+  String get floatingCallPillOffsetY => 'إزاحة رأسية';
+
+  @override
+  String get floatingCallPillLiveMelt => 'مزج ألوان الشاشة/الفيديو';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'جلسة اختيارية في الذاكرة فقط (دون تسجيل). يعود لخلفية الشاشة عند الإيقاف.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'بقي مزج الألوان متوقفاً؛ يتم استخدام ألوان الخلفية';
 }

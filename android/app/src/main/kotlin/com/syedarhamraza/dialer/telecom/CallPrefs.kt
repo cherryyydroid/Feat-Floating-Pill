@@ -33,6 +33,8 @@ object CallPrefs {
         "vipContacts" to "[]", // contact ids (JSON) of the VIP list
         "floatingCallPill" to false, // optional floating call pill (FloatingCallPill)
         "floatingPillOffsetDp" to 0, // horizontal offset (-48..120 dp) beside the status bar clock
+        "floatingPillOffsetYDp" to 0, // vertical offset (-12..12 dp) for fine status bar alignment
+        "floatingPillLiveColorMelt" to false, // opt-in session-scoped MediaProjection color melt (OFF by default)
         "callEffects" to "", // mirrored from DialerPrefs ("full" / "reduced" / "off") for the native pill
         "visualEffects" to "", // mirrored from DialerPrefs ("full" / "reduced" / "off") for the native pill
         "callGlass" to "soft", // mirrored from DialerPrefs ("classic" / "soft" / "bold") for the native pill

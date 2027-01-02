@@ -2940,4 +2940,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Spostamento orizzontale';
+
+  @override
+  String get floatingCallPillOffsetY => 'Spostamento verticale';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Fusione colori schermo/video';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Sessione facoltativa solo in RAM (nessuna registrazione). Torna allo sfondo all\'arresto.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Fusione colori rimasta disattivata; uso i colori dello sfondo';
 }

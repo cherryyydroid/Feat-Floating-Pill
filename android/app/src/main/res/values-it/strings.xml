@@ -39,4 +39,7 @@
     <string name="pill_a11y_service_label">Pillola chiamata One Dialer</string>
     <string name="pill_a11y_service_summary">Mostra la pillola ridotta accanto all\'orologio</string>
     <string name="pill_a11y_service_description">Usato solo per posizionare la pillola chiamata nella barra di stato accanto all\'orologio. Non legge lo schermo, non riceve eventi e non registra attività.</string>
+    <string name="pill_live_melt_channel">Fusione colori live</string>
+    <string name="pill_live_melt_notification_title">Fusione colori live attiva</string>
+    <string name="pill_live_melt_notification_text">Campiona campioni di colore solo in RAM per questa sessione. Nulla viene registrato o salvato.</string>
 </resources>

@@ -843,5 +843,9 @@
   "floatingCallPillStatusBarTitle": "Barre d'état",
   "floatingCallPillStatusBarOn": "Activée à côté de l'horloge",
   "floatingCallPillStatusBarHint": "Activez Bulle One Dialer dans Accessibilité. Pour les APK hors boutique sur Android 14, ouvrez Infos sur l'appli › Autoriser les paramètres restreints.",
-  "floatingCallPillOffset": "Décalage horizontal"
+  "floatingCallPillOffset": "Décalage horizontal",
+  "floatingCallPillOffsetY": "Décalage vertical",
+  "floatingCallPillLiveMelt": "Fusion couleur écran/vidéo",
+  "floatingCallPillLiveMeltSubtitle": "Session optionnelle en RAM seule (aucun enregistrement). Revient au fond d'écran à l'arrêt.",
+  "floatingCallPillLiveMeltDenied": "Fusion couleur désactivée ; couleurs du fond d'écran utilisées"
 }

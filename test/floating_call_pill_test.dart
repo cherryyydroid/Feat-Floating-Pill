@@ -15,6 +15,9 @@ void main() {
   var a11yEnabled = false;
   var savedPill = false;
   var savedOffset = 0;
+  var savedOffsetY = 0;
+  var liveMeltActive = false;
+  var liveMeltGrant = false;
 
   setUp(() {
     calls.clear();
@@ -22,6 +25,9 @@ void main() {
     a11yEnabled = false;
     savedPill = false;
     savedOffset = 0;
+    savedOffsetY = 0;
+    liveMeltActive = false;
+    liveMeltGrant = false;
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
@@ -31,15 +37,24 @@ void main() {
           return <String, Object?>{
             'floatingCallPill': savedPill,
             'floatingPillOffsetDp': savedOffset,
+            'floatingPillOffsetYDp': savedOffsetY,
+            'floatingPillLiveColorMelt': liveMeltActive,
           };
         case 'canDrawOverlays':
           return overlayAllowed;
         case 'isPillAccessibilityEnabled':
           return a11yEnabled;
+        case 'requestLiveColorMelt':
+          liveMeltActive = liveMeltGrant;
+          return liveMeltGrant;
+        case 'stopLiveColorMelt':
+          liveMeltActive = false;
+          return null;
         case 'setCallSetting':
           final args = call.arguments as Map<Object?, Object?>;
           if (args['key'] == 'floatingCallPill') savedPill = args['value'] == true;
           if (args['key'] == 'floatingPillOffsetDp') savedOffset = (args['value']! as num).toInt();
+          if (args['key'] == 'floatingPillOffsetYDp') savedOffsetY = (args['value']! as num).toInt();
           return null;
         case 'openSystemSettings':
           return null;
@@ -116,10 +131,7 @@ void main() {
     tester,
   ) async {
     await openIncomingSettings(tester);
-    expect(
-      find.textContaining('Allow restricted settings'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Allow restricted settings'), findsOneWidget);
 
     await tester.tap(find.text('Status bar placement'));
     await tester.pumpAndSettle();
@@ -129,23 +141,66 @@ void main() {
     );
   });
 
-  testWidgets('Horizontal offset slider updates label and persists floatingPillOffsetDp', (tester) async {
+  testWidgets('Horizontal and Vertical offset sliders update live and persist dp offsets', (tester) async {
     await openIncomingSettings(tester);
     expect(find.text('Horizontal offset'), findsOneWidget);
-    expect(find.text('0 dp'), findsOneWidget);
+    expect(find.text('Vertical offset'), findsOneWidget);
 
-    final sliderFinder = find.byType(Slider);
-    expect(sliderFinder, findsOneWidget);
-    await tester.ensureVisible(sliderFinder);
+    final xSlider = find.byKey(const Key('pill_offset_x_slider'));
+    await tester.ensureVisible(xSlider);
     await tester.pumpAndSettle();
-    await tester.drag(sliderFinder, const Offset(80, 0));
+    await tester.drag(xSlider, const Offset(80, 0));
     await tester.pumpAndSettle();
-
     expect(savedOffset, isNot(0));
     expect(
       calls.any((c) => c.method == 'setCallSetting' && c.arguments['key'] == 'floatingPillOffsetDp'),
       isTrue,
     );
+
+    final ySlider = find.byKey(const Key('pill_offset_y_slider'));
+    final yWidget = tester.widget<Slider>(ySlider);
+    expect(yWidget.min, -12);
+    expect(yWidget.max, 12);
+    expect(yWidget.divisions, 24);
+    await tester.ensureVisible(ySlider);
+    await tester.pumpAndSettle();
+    await tester.drag(ySlider, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(savedOffsetY, inInclusiveRange(-12, 12));
+    expect(savedOffsetY, isNot(0));
+    expect(
+      calls.any((c) => c.method == 'setCallSetting' && c.arguments['key'] == 'floatingPillOffsetYDp'),
+      isTrue,
+    );
+  });
+
+  testWidgets('Live screen/video color melt defaults off, handles denial fallback, and cleans up on toggle off/revoke', (
+    tester,
+  ) async {
+    await openIncomingSettings(tester);
+    final row = find.text('Live screen/video color melt');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+
+    // Denied consent stays off with wallpaper fallback notice.
+    liveMeltGrant = false;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(calls.any((c) => c.method == 'requestLiveColorMelt'), isTrue);
+    expect(liveMeltActive, isFalse);
+    expect(find.text('Live color melt stayed off; using wallpaper colors'), findsOneWidget);
+
+    // Granted consent enables live session.
+    liveMeltGrant = true;
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(liveMeltActive, isTrue);
+
+    // Toggle off calls stopLiveColorMelt cleanup.
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(calls.any((c) => c.method == 'stopLiveColorMelt'), isTrue);
+    expect(liveMeltActive, isFalse);
   });
 
   testWidgets('returning without overlay permission keeps Floating call pill off and shows notice', (tester) async {

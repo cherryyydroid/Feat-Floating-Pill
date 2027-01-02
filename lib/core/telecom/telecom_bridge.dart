@@ -85,6 +85,12 @@ class TelecomBridge {
   Future<bool> isPillAccessibilityEnabled() async =>
       await _methods.invokeMethod<bool>('isPillAccessibilityEnabled') ?? false;
 
+  /// Requests one opt-in, session-scoped `MediaProjection` grant for Live screen/video color melt.
+  Future<bool> requestLiveColorMelt() async => await _methods.invokeMethod<bool>('requestLiveColorMelt') ?? false;
+
+  /// Stops the active Live screen/video color melt session and falls back to wallpaper/theme palette.
+  Future<void> stopLiveColorMelt() => _methods.invokeMethod('stopLiveColorMelt');
+
   /// Android's photo picker; returns the picked photo as upright JPEG bytes, or null. Large, to crop from:
   /// pass it through `cropPhoto` (Move and scale) before saving it.
   Future<Uint8List?> pickPhoto() => _methods.invokeMethod<Uint8List>('pickPhoto');

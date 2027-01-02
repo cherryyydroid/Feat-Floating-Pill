@@ -2909,4 +2909,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get floatingCallPillOffset => 'Horizontal offset';
+
+  @override
+  String get floatingCallPillOffsetY => 'Vertical offset';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Live screen/video color melt';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Opt-in session: samples a tiny frame in RAM only (no recording). Falls back to wallpaper when stopped.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Live color melt stayed off; using wallpaper colors';
 }

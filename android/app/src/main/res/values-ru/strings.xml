@@ -39,4 +39,7 @@
     <string name="pill_a11y_service_label">Окно вызова One Dialer</string>
     <string name="pill_a11y_service_summary">Показывает свёрнутое окно рядом с часами в строке состояния</string>
     <string name="pill_a11y_service_description">Используется только для показа мини-окна вызова в строке состояния рядом с часами. Не читает экран, не получает события и не ведёт журналов.</string>
+    <string name="pill_live_melt_channel">Живой цвет экрана</string>
+    <string name="pill_live_melt_notification_title">Активно смешение цветов экрана</string>
+    <string name="pill_live_melt_notification_text">Берёт мини-палитру только в ОЗУ на этот сеанс. Запись и сохранение не ведутся.</string>
 </resources>

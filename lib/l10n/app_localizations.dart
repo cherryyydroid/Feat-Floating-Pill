@@ -5173,6 +5173,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Horizontal offset'**
   String get floatingCallPillOffset;
+
+  /// No description provided for @floatingCallPillOffsetY.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical offset'**
+  String get floatingCallPillOffsetY;
+
+  /// No description provided for @floatingCallPillLiveMelt.
+  ///
+  /// In en, this message translates to:
+  /// **'Live screen/video color melt'**
+  String get floatingCallPillLiveMelt;
+
+  /// No description provided for @floatingCallPillLiveMeltSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opt-in session: samples a tiny frame in RAM only (no recording). Falls back to wallpaper when stopped.'**
+  String get floatingCallPillLiveMeltSubtitle;
+
+  /// No description provided for @floatingCallPillLiveMeltDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Live color melt stayed off; using wallpaper colors'**
+  String get floatingCallPillLiveMeltDenied;
 }
 
 class _AppLocalizationsDelegate
