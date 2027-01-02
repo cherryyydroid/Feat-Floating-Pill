@@ -834,5 +834,18 @@
   "vaultImport": "Importar a la caja",
   "vaultExportMessage": "El archivo exportado no está cifrado: quien lo tenga puede leer estos contactos.",
   "vaultUninstallNote": "La caja se guarda solo en este teléfono, cifrada, y nunca se incluye en copias de seguridad. Desinstalar One Dialer o borrar sus datos la elimina, así que expórtala antes.",
-  "appLockedHint": "Usa tu huella, cara o bloqueo de pantalla para abrirlo"
+  "appLockedHint": "Usa tu huella, cara o bloqueo de pantalla para abrirlo",
+  "floatingCallPill": "Píldora flotante de llamada",
+  "floatingCallPillSubtitle": "Muestra una píldora flotante al minimizar la llamada",
+  "floatingCallPillPermission": "Requiere el permiso Mostrar sobre otras apps",
+  "floatingCallPillPermissionDenied": "Permite Mostrar sobre otras apps para activarlo",
+  "floatingCallPillFallbackActive": "Se muestra bajo la barra de estado (activa Accesibilidad para ponerla junto al reloj)",
+  "floatingCallPillStatusBarTitle": "En la barra de estado",
+  "floatingCallPillStatusBarOn": "Activada junto al reloj",
+  "floatingCallPillStatusBarHint": "Activa Píldora One Dialer en Accesibilidad. Para APK externos en Android 14, abre primero Info. de la app › Permitir ajustes restringidos.",
+  "floatingCallPillOffset": "Ajuste horizontal",
+  "floatingCallPillOffsetY": "Ajuste vertical",
+  "floatingCallPillLiveMelt": "Fusión de color en pantalla/vídeo",
+  "floatingCallPillLiveMeltSubtitle": "Sesión opcional solo en RAM (sin grabar). Vuelve al fondo de pantalla al detenerse.",
+  "floatingCallPillLiveMeltDenied": "Fusión de color desactivada; usando colores del fondo"
 }

@@ -9,6 +9,7 @@ import '../../theme/one_ui_theme.dart';
 import '../../widgets/one_ui_group_card.dart';
 import '../../widgets/one_ui_radio.dart';
 import '../../widgets/one_ui_switch.dart';
+import '../../widgets/one_ui_toast.dart';
 import '../../widgets/select_mark.dart';
 import '../../widgets/showcase_picker.dart';
 import '../in_call/call_background.dart';
@@ -36,6 +37,10 @@ class _CallSettings {
       if (s['announceBluetooth'] case final bool v) announceBluetooth.value = v;
       if (s['announceWired'] case final bool v) announceWired.value = v;
       if (s['flashOnCall'] case final bool v) flash.value = v;
+      if (s['floatingCallPill'] case final bool v) floatingPill.value = v;
+      if (s['floatingPillOffsetDp'] case final int v) floatingPillOffsetDp.value = v.clamp(-48, 120);
+      if (s['floatingPillOffsetYDp'] case final int v) floatingPillOffsetYDp.value = v.clamp(-12, 12);
+      if (s['floatingPillLiveColorMelt'] case final bool v) floatingPillLiveColorMelt.value = v;
     });
   }
 
@@ -50,6 +55,10 @@ class _CallSettings {
   final announceBluetooth = ValueNotifier(true);
   final announceWired = ValueNotifier(true);
   final flash = ValueNotifier(false);
+  final floatingPill = ValueNotifier(false);
+  final floatingPillOffsetDp = ValueNotifier(0);
+  final floatingPillOffsetYDp = ValueNotifier(0);
+  final floatingPillLiveColorMelt = ValueNotifier(false);
 
   bool _disposed = false;
 
@@ -67,6 +76,10 @@ class _CallSettings {
       announceBluetooth,
       announceWired,
       flash,
+      floatingPill,
+      floatingPillOffsetDp,
+      floatingPillOffsetYDp,
+      floatingPillLiveColorMelt,
     ]) {
       n.dispose();
     }
@@ -147,7 +160,7 @@ class IncomingCallRemindersScreen extends StatefulWidget {
   State<IncomingCallRemindersScreen> createState() => _IncomingCallRemindersScreenState();
 }
 
-class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScreen> {
+class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScreen> with WidgetsBindingObserver {
   final _settings = _CallSettings();
 
   /// Skins with their own flash notification, where ours would blink on top of it.
@@ -164,9 +177,17 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
   /// Only some realme models' Live Alerts take other apps, so there the row says so (opt-in, off by default).
   bool _realme = false;
 
+  /// Whether Android allows `SYSTEM_ALERT_WINDOW` for the floating call pill fallback.
+  bool _overlayAllowed = false;
+  /// Whether the privacy-locked AccessibilityService is enabled for in-status-bar placement.
+  bool _a11yEnabled = false;
+  bool _waitingForOverlay = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkOverlay();
     DeviceInfoPlugin().androidInfo.then((info) {
       final brand = '${info.manufacturer} ${info.brand}'.toLowerCase();
       final maker = info.manufacturer.toLowerCase();
@@ -182,6 +203,100 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
     }, onError: (_) {}); // not on Android (tests)
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkOverlay(fromSettings: _waitingForOverlay);
+  }
+
+  Future<void> _checkOverlay({bool fromSettings = false}) async {
+    final results = await Future.wait([
+      TelecomBridge.instance.canDrawOverlays(),
+      TelecomBridge.instance.isPillAccessibilityEnabled(),
+      TelecomBridge.instance.getCallSettings(),
+    ]);
+    final allowed = results[0] as bool;
+    final a11y = results[1] as bool;
+    final settings = results[2] as Map<Object?, Object?>;
+    if (!mounted) return;
+    if (settings['floatingPillLiveColorMelt'] case final bool live) {
+      _settings.floatingPillLiveColorMelt.value = live;
+    }
+    setState(() {
+      _overlayAllowed = allowed;
+      _a11yEnabled = a11y;
+      _waitingForOverlay = false;
+    });
+    if (fromSettings) {
+      if (allowed || a11y) {
+        _settings.set(_settings.floatingPill, 'floatingCallPill', true);
+      } else {
+        OneUIToast.show(context, context.l10n.floatingCallPillPermissionDenied);
+      }
+    }
+  }
+
+  Future<void> _toggleFloatingPill(bool on) async {
+    if (!on) {
+      _settings.set(_settings.floatingPill, 'floatingCallPill', false);
+      return;
+    }
+    final results = await Future.wait([
+      TelecomBridge.instance.canDrawOverlays(),
+      TelecomBridge.instance.isPillAccessibilityEnabled(),
+    ]);
+    final allowed = results[0];
+    final a11y = results[1];
+    if (!mounted) return;
+    if (allowed || a11y) {
+      setState(() {
+        _overlayAllowed = allowed;
+        _a11yEnabled = a11y;
+      });
+      _settings.set(_settings.floatingPill, 'floatingCallPill', true);
+      return;
+    }
+    setState(() {
+      _overlayAllowed = false;
+      _a11yEnabled = false;
+      _waitingForOverlay = true;
+    });
+    try {
+      await TelecomBridge.instance.openSystemSettings('overlay');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _waitingForOverlay = false);
+        OneUIToast.show(context, context.l10n.settingNotAvailable);
+      }
+    }
+  }
+
+  Future<void> _openAccessibilitySettings() async {
+    try {
+      await TelecomBridge.instance.openSystemSettings('accessibility');
+    } catch (_) {
+      if (mounted) OneUIToast.show(context, context.l10n.settingNotAvailable);
+    }
+  }
+
+  Future<void> _toggleLiveColorMelt(bool on) async {
+    if (!on) {
+      _settings.floatingPillLiveColorMelt.value = false;
+      await TelecomBridge.instance.stopLiveColorMelt();
+      return;
+    }
+    bool granted = false;
+    try {
+      granted = await TelecomBridge.instance.requestLiveColorMelt();
+    } catch (_) {
+      granted = false;
+    }
+    if (!mounted) return;
+    _settings.floatingPillLiveColorMelt.value = granted;
+    if (!granted) {
+      OneUIToast.show(context, context.l10n.floatingCallPillLiveMeltDenied);
+    }
+  }
+
   static Map<String, String> _announce(AppLocalizations l10n) => {
     'off': l10n.off,
     'always': l10n.always,
@@ -190,6 +305,7 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.dispose();
     super.dispose();
   }
@@ -265,6 +381,129 @@ class _IncomingCallRemindersScreenState extends State<IncomingCallRemindersScree
               ),
             ],
           ),
+        ListenableBuilder(
+          listenable: Listenable.merge([
+            _settings.floatingPill,
+            _settings.floatingPillOffsetDp,
+            _settings.floatingPillOffsetYDp,
+            _settings.floatingPillLiveColorMelt,
+          ]),
+          builder: (context, _) {
+            final on = _settings.floatingPill.value;
+            final offset = _settings.floatingPillOffsetDp.value;
+            final offsetY = _settings.floatingPillOffsetYDp.value;
+            final liveMelt = _settings.floatingPillLiveColorMelt.value;
+            final active = on && (_a11yEnabled || _overlayAllowed);
+            final palette = context.palette;
+            final offsetLabel = offset == 0 ? '0 dp' : '${offset > 0 ? '+' : ''}$offset dp';
+            final offsetYLabel = offsetY == 0 ? '0 dp' : '${offsetY > 0 ? '+' : ''}$offsetY dp';
+            final sliderTheme = SliderTheme.of(context).copyWith(
+              trackHeight: 4,
+              activeTrackColor: palette.accent,
+              inactiveTrackColor: palette.divider,
+              thumbColor: Colors.white,
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+            );
+            return OneUIGroupCard(
+              items: [
+                OneUIGroupItem(
+                  title: context.l10n.floatingCallPill,
+                  subtitle: _a11yEnabled
+                      ? context.l10n.floatingCallPillSubtitle
+                      : _overlayAllowed
+                      ? context.l10n.floatingCallPillFallbackActive
+                      : context.l10n.floatingCallPillPermission,
+                  onTap: () => _toggleFloatingPill(!active),
+                  trailing: OneUISwitch(
+                    value: active,
+                    onChanged: _toggleFloatingPill,
+                  ),
+                ),
+                OneUIGroupItem(
+                  title: context.l10n.floatingCallPillStatusBarTitle,
+                  subtitle: _a11yEnabled
+                      ? context.l10n.floatingCallPillStatusBarOn
+                      : context.l10n.floatingCallPillStatusBarHint,
+                  onTap: _openAccessibilitySettings,
+                ),
+                OneUIGroupItem(
+                  title: context.l10n.floatingCallPillOffset,
+                  value: offsetLabel,
+                  valueBesideTitle: true,
+                  customSubtitle: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: SliderTheme(
+                      data: sliderTheme,
+                      child: Semantics(
+                        label: context.l10n.floatingCallPillOffset,
+                        child: Slider(
+                          key: const Key('pill_offset_x_slider'),
+                          value: offset.toDouble(),
+                          min: -48,
+                          max: 120,
+                          divisions: 84,
+                          onChanged: (v) {
+                            final next = v.round();
+                            if (next != _settings.floatingPillOffsetDp.value) {
+                              _settings.set(_settings.floatingPillOffsetDp, 'floatingPillOffsetDp', next);
+                            }
+                          },
+                          onChangeEnd: (v) => _settings.set(
+                            _settings.floatingPillOffsetDp,
+                            'floatingPillOffsetDp',
+                            v.round(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                OneUIGroupItem(
+                  title: context.l10n.floatingCallPillOffsetY,
+                  value: offsetYLabel,
+                  valueBesideTitle: true,
+                  customSubtitle: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: SliderTheme(
+                      data: sliderTheme,
+                      child: Semantics(
+                        label: context.l10n.floatingCallPillOffsetY,
+                        child: Slider(
+                          key: const Key('pill_offset_y_slider'),
+                          value: offsetY.toDouble(),
+                          min: -12,
+                          max: 12,
+                          divisions: 24,
+                          onChanged: (v) {
+                            final next = v.round();
+                            if (next != _settings.floatingPillOffsetYDp.value) {
+                              _settings.set(_settings.floatingPillOffsetYDp, 'floatingPillOffsetYDp', next);
+                            }
+                          },
+                          onChangeEnd: (v) => _settings.set(
+                            _settings.floatingPillOffsetYDp,
+                            'floatingPillOffsetYDp',
+                            v.round(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                OneUIGroupItem(
+                  title: context.l10n.floatingCallPillLiveMelt,
+                  subtitle: context.l10n.floatingCallPillLiveMeltSubtitle,
+                  onTap: () => _toggleLiveColorMelt(!liveMelt),
+                  trailing: OneUISwitch(
+                    value: liveMelt,
+                    onChanged: _toggleLiveColorMelt,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         ValueListenableBuilder(
           valueListenable: _settings.announce,
           builder: (context, announce, _) => OneUIGroupCard(

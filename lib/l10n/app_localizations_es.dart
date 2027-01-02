@@ -2912,4 +2912,50 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Usa tu huella, cara o bloqueo de pantalla para abrirlo';
+
+  @override
+  String get floatingCallPill => 'Píldora flotante de llamada';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Muestra una píldora flotante al minimizar la llamada';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Requiere el permiso Mostrar sobre otras apps';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Permite Mostrar sobre otras apps para activarlo';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Se muestra bajo la barra de estado (activa Accesibilidad para ponerla junto al reloj)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'En la barra de estado';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Activada junto al reloj';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Activa Píldora One Dialer en Accesibilidad. Para APK externos en Android 14, abre primero Info. de la app › Permitir ajustes restringidos.';
+
+  @override
+  String get floatingCallPillOffset => 'Ajuste horizontal';
+
+  @override
+  String get floatingCallPillOffsetY => 'Ajuste vertical';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Fusión de color en pantalla/vídeo';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Sesión opcional solo en RAM (sin grabar). Vuelve al fondo de pantalla al detenerse.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Fusión de color desactivada; usando colores del fondo';
 }

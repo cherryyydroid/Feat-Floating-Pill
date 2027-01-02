@@ -44,6 +44,7 @@ class MainActivity : FlutterActivity() {
     private var pendingRingtoneResult: MethodChannel.Result? = null
     private var pendingVcfResult: MethodChannel.Result? = null
     private var pendingBackupResult: MethodChannel.Result? = null
+    private var pendingLiveMeltResult: MethodChannel.Result? = null
 
     /** Back up now with no folder yet: picks the folder, then backs up (true) or only picks it (false). */
     private var pendingFolderResult: MethodChannel.Result? = null
@@ -178,6 +179,7 @@ class MainActivity : FlutterActivity() {
             it.ringtonePicker = ::pickRingtone
             it.authenticator = { title, result -> AppLock.authenticate(this, title) { ok -> result.success(ok) } }
             it.secureSetter = { on -> AppLock.setSecure(this, on) }
+            it.liveColorMeltRequester = ::requestLiveColorMelt
             if (reusedEngine) {
                 // Dart read its launch intent long ago: hand this one over like a new intent.
                 deliver(intent)
@@ -207,6 +209,7 @@ class MainActivity : FlutterActivity() {
             ringtonePicker = null
             authenticator = null
             secureSetter = null
+            liveColorMeltRequester = null
         }
         bridge = null
         MainEngine.attached = false
@@ -423,6 +426,31 @@ class MainActivity : FlutterActivity() {
         if (requestCode == REQUEST_ROLE) {
             pendingRoleResult?.success(resultCode == RESULT_OK)
             pendingRoleResult = null
+            return
+        }
+        if (requestCode == REQUEST_MEDIA_PROJECTION) {
+            val result = pendingLiveMeltResult ?: return
+            pendingLiveMeltResult = null
+            if (resultCode != RESULT_OK || data == null) {
+                com.syedarhamraza.dialer.telecom.CallPrefs.write(this, "floatingPillLiveColorMelt", false)
+                com.syedarhamraza.dialer.telecom.FloatingCallPill.onLiveScreenColorsStopped()
+                result.success(false)
+                return
+            }
+            val started = com.syedarhamraza.dialer.telecom.LiveColorMeltService.start(this, resultCode, data)
+            result.success(started)
+        }
+    }
+
+    /** Opt-in session-scoped MediaProjection consent for Live screen/video color melt. */
+    private fun requestLiveColorMelt(result: MethodChannel.Result) {
+        val mgr = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+            ?: return result.success(false)
+        pendingLiveMeltResult?.success(false)
+        pendingLiveMeltResult = result
+        launch(mgr.createScreenCaptureIntent(), REQUEST_MEDIA_PROJECTION, result) {
+            pendingLiveMeltResult = null
+            com.syedarhamraza.dialer.telecom.CallPrefs.write(this, "floatingPillLiveColorMelt", false)
         }
     }
 
@@ -499,6 +527,7 @@ class MainActivity : FlutterActivity() {
         private const val REQUEST_VCF = 1005
         private const val REQUEST_BACKUP_FOLDER = 1006
         private const val REQUEST_IMPORT = 1007
+        private const val REQUEST_MEDIA_PROJECTION = 1008
         private const val EXTRA_OPEN_RECENTS = "open_recents"
         private const val SPLASH_LIMIT_MS = 3_000L
 

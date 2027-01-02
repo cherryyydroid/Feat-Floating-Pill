@@ -14,6 +14,7 @@ import com.syedarhamraza.dialer.telecom.CallActionReceiver
 import com.syedarhamraza.dialer.telecom.CallManager
 import com.syedarhamraza.dialer.telecom.CallOpenTrace
 import com.syedarhamraza.dialer.telecom.CallNotifications
+import com.syedarhamraza.dialer.telecom.FloatingCallPill
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -25,6 +26,7 @@ class InCallActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        FloatingCallPill.hide()
         // Locked, Android resumes it only once the screen is on and the lock screen lets it show.
         CallOpenTrace.mark("activity_resumed")
         ContactExtras.front = java.lang.ref.WeakReference(this)
@@ -69,10 +71,12 @@ class InCallActivity : FlutterActivity() {
         CallManager.addListener(onCallsChanged)
         keepScreenOnForVideo()
         answerFrom(intent)
+        showDialpadFrom(intent)
         if (!CallManager.isShowingCalls) {
             // Opened from a call card left by a killed process: no call to show, so don't sit black.
             CallNotifications.cancelIncoming(this)
             CallNotifications.cancelOngoing(this)
+            FloatingCallPill.hide()
             finish()
         }
     }
@@ -80,6 +84,7 @@ class InCallActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         answerFrom(intent)
+        showDialpadFrom(intent)
     }
 
     /** The incoming notification's Answer opens this screen (see [CallActionReceiver.answerIntent]). */
@@ -92,12 +97,19 @@ class InCallActivity : FlutterActivity() {
         CallNotifications.cancelIncoming(this)
     }
 
+    private fun showDialpadFrom(intent: Intent) {
+        if (!intent.getBooleanExtra(EXTRA_SHOW_DIALPAD, false)) return
+        intent.removeExtra(EXTRA_SHOW_DIALPAD)
+        InCallEngine.showDialpad()
+    }
+
     /** It has been on screen (see [isLeft]). */
     private var shown = false
 
     override fun onStart() {
         super.onStart()
         shown = true
+        FloatingCallPill.hide()
         CallOpenTrace.mark("activity_started")
     }
 
@@ -105,6 +117,7 @@ class InCallActivity : FlutterActivity() {
         // First, so isFullScreen already reads false below.
         super.onStop()
         CallNotifications.restoreAfterScreen(this)
+        FloatingCallPill.update(this)
     }
 
     override fun onDestroy() {
@@ -123,6 +136,7 @@ class InCallActivity : FlutterActivity() {
     override fun shouldDestroyEngineWithHost(): Boolean = false
 
     companion object {
+        const val EXTRA_SHOW_DIALPAD = "show_dialpad"
         private var current = java.lang.ref.WeakReference<InCallActivity>(null)
 
         /** When a call screen last left the front (uptime ms); 0 until one has. */
@@ -159,10 +173,11 @@ class InCallActivity : FlutterActivity() {
         val isOpen: Boolean
             get() = current.get()?.let { !it.isFinishing && !it.isDestroyed } == true
 
-        fun intent(context: Context): Intent =
+        fun intent(context: Context, showDialpad: Boolean = false): Intent =
             Intent(context, InCallActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                .apply { if (showDialpad) putExtra(EXTRA_SHOW_DIALPAD, true) }
 
-        fun start(context: Context) = context.startActivity(intent(context))
+        fun start(context: Context, showDialpad: Boolean = false) = context.startActivity(intent(context, showDialpad))
     }
 }

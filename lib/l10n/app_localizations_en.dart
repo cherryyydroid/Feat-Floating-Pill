@@ -2877,4 +2877,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Use your fingerprint, face or screen lock to open it';
+
+  @override
+  String get floatingCallPill => 'Floating call pill';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Show a floating pill when the call screen is minimized';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Requires Display over other apps permission';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Allow Display over other apps to turn this on';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Showing below the status bar (enable Accessibility for status bar placement)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Status bar placement';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Enabled beside the clock';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.';
+
+  @override
+  String get floatingCallPillOffset => 'Horizontal offset';
+
+  @override
+  String get floatingCallPillOffsetY => 'Vertical offset';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Live screen/video color melt';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Opt-in session: samples a tiny frame in RAM only (no recording). Falls back to wallpaper when stopped.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Live color melt stayed off; using wallpaper colors';
 }

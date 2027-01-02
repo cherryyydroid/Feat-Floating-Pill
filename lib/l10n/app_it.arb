@@ -834,5 +834,18 @@
   "vaultImport": "Importa nell'archivio",
   "vaultExportMessage": "Il file esportato non è crittografato: chiunque lo abbia può leggere questi contatti.",
   "vaultUninstallNote": "L'archivio resta solo su questo telefono, crittografato, e non viene mai incluso nei backup. Disinstallare One Dialer o cancellarne i dati lo elimina: esportalo prima.",
-  "appLockedHint": "Usa impronta, volto o blocco schermo per aprirlo"
+  "appLockedHint": "Usa impronta, volto o blocco schermo per aprirlo",
+  "floatingCallPill": "Pillola chiamata fluttuante",
+  "floatingCallPillSubtitle": "Mostra una pillola fluttuante quando riduci la chiamata",
+  "floatingCallPillPermission": "Richiede l'autorizzazione Mostra sopra altre app",
+  "floatingCallPillPermissionDenied": "Consenti Mostra sopra altre app per attivarla",
+  "floatingCallPillFallbackActive": "Mostrata sotto la barra di stato (attiva Accessibilità per affiancarla all'orologio)",
+  "floatingCallPillStatusBarTitle": "Posizione nella barra di stato",
+  "floatingCallPillStatusBarOn": "Attiva accanto all'orologio",
+  "floatingCallPillStatusBarHint": "Attiva Pillola chiamata One Dialer in Accessibilità. Per APK installati manualmente su Android 14, apri prima Info app › Consenti impostazioni limitate.",
+  "floatingCallPillOffset": "Spostamento orizzontale",
+  "floatingCallPillOffsetY": "Spostamento verticale",
+  "floatingCallPillLiveMelt": "Fusione colori schermo/video",
+  "floatingCallPillLiveMeltSubtitle": "Sessione facoltativa solo in RAM (nessuna registrazione). Torna allo sfondo all'arresto.",
+  "floatingCallPillLiveMeltDenied": "Fusione colori rimasta disattivata; uso i colori dello sfondo"
 }

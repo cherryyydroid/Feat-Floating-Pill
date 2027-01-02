@@ -459,6 +459,13 @@ class DialerPrefs {
     if (navEffect == 'premium' || navEffect == 'standard' || navEffect == 'auto') navGlass.value = navEffect!;
     final scope = read('liquid_scope');
     if (scope == 'all' || scope == 'controls' || scope == 'navbar') liquidScope.value = scope!;
+    _syncNativeOverlayPref('visualEffects', visualEffects.value);
+  }
+
+  /// Mirrors visual-effects settings into native `CallPrefs` for the floating call pill; ignored
+  /// when no platform bridge is attached (unit tests).
+  void _syncNativeOverlayPref(String key, Object value) {
+    unawaited(TelecomBridge.instance.setCallSetting(key, value).catchError((Object _) {}));
   }
 
   /// Whether the user ever picked a [visualEffects] level; until then it's the phone's default,
@@ -577,6 +584,7 @@ class DialerPrefs {
   Future<void> setCallAnimations(bool value) async {
     callAnimations.value = value;
     await _prefs.setBool('call_animations', value);
+    _syncNativeOverlayPref('callAnimations', value);
   }
 
   Future<void> setHideContactNumbers(bool value) async {
@@ -600,6 +608,9 @@ class DialerPrefs {
     if (layout == 'side' || layout == 'stacked') callerLayout.value = layout!;
     final direction = await _prefs.getString('answer_direction');
     if (direction == 'up' || direction == 'down') answerDirection.value = direction!;
+    _syncNativeOverlayPref('callEffects', callEffects.value);
+    _syncNativeOverlayPref('callGlass', callGlass.value);
+    _syncNativeOverlayPref('callAnimations', callAnimations.value);
   }
 
   Future<void> setAnswerDirection(String value) async {
@@ -615,17 +626,20 @@ class DialerPrefs {
   Future<void> setCallGlass(String value) async {
     callGlass.value = value;
     await _prefs.setString('call_glass', value);
+    _syncNativeOverlayPref('callGlass', value);
   }
 
   Future<void> setCallEffects(String value) async {
     callEffects.value = value;
     await _prefs.setString('call_effects', value);
+    _syncNativeOverlayPref('callEffects', value);
   }
 
   Future<void> setVisualEffects(String value) async {
     effectsSaved = true;
     visualEffects.value = value;
     await _prefs.setString('visual_effects', value);
+    _syncNativeOverlayPref('visualEffects', value);
   }
 
   Future<void> setGlassDark(String value) async {

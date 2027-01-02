@@ -136,6 +136,22 @@ object RecorderCompanion {
         return start(context, active)
     }
 
+    /** Off-main-thread [toggle], serialized with auto-record on [io], reporting back on the main thread. */
+    fun toggleAsync(context: Context, onDone: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        io.execute {
+            val ok = runCatching { toggle(app) }.getOrDefault(false)
+            val refreshed = runCatching { status(app) }.getOrNull()
+            main.post {
+                if (observer != null || refreshed != null) {
+                    cached = refreshed
+                    CallManager.notifyChanged()
+                }
+                onDone(ok)
+            }
+        }
+    }
+
     private fun start(context: Context, call: Call): Boolean {
         sessionStarted = true
         return call(context, "start", extras = startExtras(call)) != null

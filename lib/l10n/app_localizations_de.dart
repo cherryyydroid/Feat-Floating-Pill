@@ -2914,4 +2914,50 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Mit Fingerabdruck, Gesicht oder Displaysperre öffnen';
+
+  @override
+  String get floatingCallPill => 'Schwebende Anrufpille';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Beim Minimieren des Anrufbildschirms anzeigen';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Erfordert „Über anderen Apps einblenden“';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Erlaube „Über anderen Apps einblenden“, um dies zu aktivieren';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Unter der Statusleiste (für Platzierung neben der Uhr Bedienungshilfen aktivieren)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Statusleisten-Position';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Neben der Uhr aktiviert';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Aktiviere „One Dialer Anrufpille“ in den Bedienungshilfen. Bei Sideload-APKs auf Android 14 zuerst App-Info › Eingeschränkte Einstellungen zulassen öffnen.';
+
+  @override
+  String get floatingCallPillOffset => 'Horizontale Position';
+
+  @override
+  String get floatingCallPillOffsetY => 'Vertikale Position';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Live-Bildschirm-/Videofarbverlauf';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Optionale RAM-Sitzung (keine Aufnahme). Fällt beim Stoppen auf das Hintergrundbild zurück.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Live-Farbverlauf blieb aus; Hintergrundfarben aktiv';
 }

@@ -5119,6 +5119,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use your fingerprint, face or screen lock to open it'**
   String get appLockedHint;
+
+  /// No description provided for @floatingCallPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating call pill'**
+  String get floatingCallPill;
+
+  /// No description provided for @floatingCallPillSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a floating pill when the call screen is minimized'**
+  String get floatingCallPillSubtitle;
+
+  /// No description provided for @floatingCallPillPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Display over other apps permission'**
+  String get floatingCallPillPermission;
+
+  /// No description provided for @floatingCallPillPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Display over other apps to turn this on'**
+  String get floatingCallPillPermissionDenied;
+
+  /// No description provided for @floatingCallPillFallbackActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing below the status bar (enable Accessibility for status bar placement)'**
+  String get floatingCallPillFallbackActive;
+
+  /// No description provided for @floatingCallPillStatusBarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Status bar placement'**
+  String get floatingCallPillStatusBarTitle;
+
+  /// No description provided for @floatingCallPillStatusBarOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled beside the clock'**
+  String get floatingCallPillStatusBarOn;
+
+  /// No description provided for @floatingCallPillStatusBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.'**
+  String get floatingCallPillStatusBarHint;
+
+  /// No description provided for @floatingCallPillOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal offset'**
+  String get floatingCallPillOffset;
+
+  /// No description provided for @floatingCallPillOffsetY.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical offset'**
+  String get floatingCallPillOffsetY;
+
+  /// No description provided for @floatingCallPillLiveMelt.
+  ///
+  /// In en, this message translates to:
+  /// **'Live screen/video color melt'**
+  String get floatingCallPillLiveMelt;
+
+  /// No description provided for @floatingCallPillLiveMeltSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opt-in session: samples a tiny frame in RAM only (no recording). Falls back to wallpaper when stopped.'**
+  String get floatingCallPillLiveMeltSubtitle;
+
+  /// No description provided for @floatingCallPillLiveMeltDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Live color melt stayed off; using wallpaper colors'**
+  String get floatingCallPillLiveMeltDenied;
 }
 
 class _AppLocalizationsDelegate

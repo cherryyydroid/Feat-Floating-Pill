@@ -834,5 +834,18 @@
   "vaultImport": "Kasaya içe aktar",
   "vaultExportMessage": "Dışa aktarılan dosya şifreli değildir: dosyaya sahip olan herkes bu kişileri okuyabilir.",
   "vaultUninstallNote": "Kasa yalnızca bu telefonda şifreli olarak tutulur ve asla yedeklenmez. One Dialer'ı kaldırmak veya verilerini silmek kasayı siler; önce dışa aktarın.",
-  "appLockedHint": "Açmak için parmak izi, yüz veya ekran kilidini kullanın"
+  "appLockedHint": "Açmak için parmak izi, yüz veya ekran kilidini kullanın",
+  "floatingCallPill": "Yüzen arama balonu",
+  "floatingCallPillSubtitle": "Arama ekranı küçültüldüğünde yüzen balon göster",
+  "floatingCallPillPermission": "Diğer uygulamaların üzerinde göster izni gerekir",
+  "floatingCallPillPermissionDenied": "Açmak için Diğer uygulamaların üzerinde göster iznini verin",
+  "floatingCallPillFallbackActive": "Durum çubuğunun altında gösteriliyor (saat yanı için Erişilebilirlik'i açın)",
+  "floatingCallPillStatusBarTitle": "Durum çubuğu konumu",
+  "floatingCallPillStatusBarOn": "Saatin yanında etkin",
+  "floatingCallPillStatusBarHint": "Erişilebilirlik'te One Dialer Arama Balonu'nu açın. Android 14'te dışarıdan yüklenen APK'lar için önce Uygulama bilgileri › Kısıtlı ayarlara izin ver'i açın.",
+  "floatingCallPillOffset": "Yatay kaydırma",
+  "floatingCallPillOffsetY": "Dikey kaydırma",
+  "floatingCallPillLiveMelt": "Canlı ekran/video renk geçişi",
+  "floatingCallPillLiveMeltSubtitle": "İsteğe bağlı RAM oturumu (kayıt yok). Durunca duvar kâğıdı renklerine döner.",
+  "floatingCallPillLiveMeltDenied": "Canlı renk geçişi kapalı kaldı; duvar kâğıdı renkleri kullanılıyor"
 }

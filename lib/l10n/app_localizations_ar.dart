@@ -2913,4 +2913,50 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appLockedHint => 'استخدم البصمة أو الوجه أو قفل الشاشة لفتحه';
+
+  @override
+  String get floatingCallPill => 'شريط المكالمة العائم';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'إظهار شريط عائم عند تصغير شاشة المكالمة';
+
+  @override
+  String get floatingCallPillPermission =>
+      'يتطلب إذن العرض فوق التطبيقات الأخرى';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'اسمح بالعرض فوق التطبيقات الأخرى لتفعيل هذا الخيار';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'يظهر أسفل شريط الحالة (فعّل إمكانية الوصول لوضعه بجانب الساعة)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'موضع شريط الحالة';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'مفعّل بجانب الساعة';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'فعّل «شريط مكالمة One Dialer» في إمكانية الوصول. لتطبيقات APK المثبتة يدوياً على Android 14 افتح معلومات التطبيق › السماح بالإعدادات المقيدة أولاً.';
+
+  @override
+  String get floatingCallPillOffset => 'إزاحة أفقية';
+
+  @override
+  String get floatingCallPillOffsetY => 'إزاحة رأسية';
+
+  @override
+  String get floatingCallPillLiveMelt => 'مزج ألوان الشاشة/الفيديو';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'جلسة اختيارية في الذاكرة فقط (دون تسجيل). يعود لخلفية الشاشة عند الإيقاف.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'بقي مزج الألوان متوقفاً؛ يتم استخدام ألوان الخلفية';
 }

@@ -2937,4 +2937,50 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Откройте с помощью отпечатка, лица или блокировки экрана';
+
+  @override
+  String get floatingCallPill => 'Плавающее окно вызова';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Показывать при сворачивании экрана вызова';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Нужно разрешение «Поверх других окон»';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Разрешите «Поверх других окон», чтобы включить';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Под строкой состояния (включите Спец. возможности для размещения у часов)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'В строке состояния';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Включено рядом с часами';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Включите «Окно вызова One Dialer» в Спец. возможностях. Для APK вне магазина на Android 14 сначала откройте О приложении › Разрешить ограниченные настройки.';
+
+  @override
+  String get floatingCallPillOffset => 'Смещение по горизонтали';
+
+  @override
+  String get floatingCallPillOffsetY => 'Смещение по вертикали';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Живой цвет экрана и видео';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Разовый сеанс только в ОЗУ (без записи). При остановке возвращается к обоям.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Живой цвет отключён; используются цвета обоев';
 }

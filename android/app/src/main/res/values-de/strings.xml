@@ -31,4 +31,15 @@
         <item>Ich rufe dich später an.</item>
         <item>Ich kann gerade nicht sprechen. Kannst du mich später anrufen?</item>
     </string-array>
+    <string name="pill_mute">Stumm</string>
+    <string name="pill_unmute">Ton an</string>
+    <string name="pill_active">Aktiv</string>
+    <string name="pill_a11y_open">Laufender Anruf. Tippen zum Öffnen, halten für Steuerung</string>
+    <string name="pill_a11y_open_timed">Laufender Anruf, %1$s. Tippen zum Öffnen, halten für Steuerung</string>
+    <string name="pill_a11y_service_label">One Dialer Anrufpille</string>
+    <string name="pill_a11y_service_summary">Zeigt die minimierte Pille neben der Uhr in der Statusleiste</string>
+    <string name="pill_a11y_service_description">Wird nur verwendet, um die minimierte Anrufpille in der Statusleiste neben der Uhr anzuzeigen. Liest keine Bildschirminhalte, erfasst keine Ereignisse und protokolliert nichts.</string>
+    <string name="pill_live_melt_channel">Live-Farbverlauf</string>
+    <string name="pill_live_melt_notification_title">Live-Glasfarbverlauf aktiv</string>
+    <string name="pill_live_melt_notification_text">Liest nur im RAM winzige Farbmuster für diese Sitzung. Nichts wird aufgenommen oder gespeichert.</string>
 </resources>

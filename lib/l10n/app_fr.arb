@@ -834,5 +834,18 @@
   "vaultImport": "Importer dans le coffre",
   "vaultExportMessage": "Le fichier exporté n'est pas chiffré : toute personne qui l'a peut lire ces contacts.",
   "vaultUninstallNote": "Le coffre est gardé uniquement sur ce téléphone, chiffré, et n'est jamais sauvegardé. Désinstaller One Dialer ou effacer ses données le supprime : exportez-le d'abord.",
-  "appLockedHint": "Utilisez votre empreinte, votre visage ou le verrouillage de l'écran pour l'ouvrir"
+  "appLockedHint": "Utilisez votre empreinte, votre visage ou le verrouillage de l'écran pour l'ouvrir",
+  "floatingCallPill": "Bulle d'appel flottante",
+  "floatingCallPillSubtitle": "Afficher une bulle lorsque l'appel est réduit",
+  "floatingCallPillPermission": "Requiert l'autorisation Superposer aux autres applis",
+  "floatingCallPillPermissionDenied": "Autorisez la superposition aux autres applis pour activer",
+  "floatingCallPillFallbackActive": "Affichée sous la barre d'état (activez Accessibilité pour la placer à côté de l'horloge)",
+  "floatingCallPillStatusBarTitle": "Barre d'état",
+  "floatingCallPillStatusBarOn": "Activée à côté de l'horloge",
+  "floatingCallPillStatusBarHint": "Activez Bulle One Dialer dans Accessibilité. Pour les APK hors boutique sur Android 14, ouvrez Infos sur l'appli › Autoriser les paramètres restreints.",
+  "floatingCallPillOffset": "Décalage horizontal",
+  "floatingCallPillOffsetY": "Décalage vertical",
+  "floatingCallPillLiveMelt": "Fusion couleur écran/vidéo",
+  "floatingCallPillLiveMeltSubtitle": "Session optionnelle en RAM seule (aucun enregistrement). Revient au fond d'écran à l'arrêt.",
+  "floatingCallPillLiveMeltDenied": "Fusion couleur désactivée ; couleurs du fond d'écran utilisées"
 }

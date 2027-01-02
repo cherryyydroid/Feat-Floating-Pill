@@ -834,5 +834,18 @@
   "vaultImport": "In den Tresor importieren",
   "vaultExportMessage": "Die exportierte Datei ist nicht verschlüsselt: Wer sie hat, kann diese Kontakte lesen.",
   "vaultUninstallNote": "Der Tresor liegt nur verschlüsselt auf diesem Telefon und wird nie gesichert. Deinstallieren von One Dialer oder Löschen der App-Daten löscht ihn, also exportiere ihn vorher.",
-  "appLockedHint": "Mit Fingerabdruck, Gesicht oder Displaysperre öffnen"
+  "appLockedHint": "Mit Fingerabdruck, Gesicht oder Displaysperre öffnen",
+  "floatingCallPill": "Schwebende Anrufpille",
+  "floatingCallPillSubtitle": "Beim Minimieren des Anrufbildschirms anzeigen",
+  "floatingCallPillPermission": "Erfordert „Über anderen Apps einblenden“",
+  "floatingCallPillPermissionDenied": "Erlaube „Über anderen Apps einblenden“, um dies zu aktivieren",
+  "floatingCallPillFallbackActive": "Unter der Statusleiste (für Platzierung neben der Uhr Bedienungshilfen aktivieren)",
+  "floatingCallPillStatusBarTitle": "Statusleisten-Position",
+  "floatingCallPillStatusBarOn": "Neben der Uhr aktiviert",
+  "floatingCallPillStatusBarHint": "Aktiviere „One Dialer Anrufpille“ in den Bedienungshilfen. Bei Sideload-APKs auf Android 14 zuerst App-Info › Eingeschränkte Einstellungen zulassen öffnen.",
+  "floatingCallPillOffset": "Horizontale Position",
+  "floatingCallPillOffsetY": "Vertikale Position",
+  "floatingCallPillLiveMelt": "Live-Bildschirm-/Videofarbverlauf",
+  "floatingCallPillLiveMeltSubtitle": "Optionale RAM-Sitzung (keine Aufnahme). Fällt beim Stoppen auf das Hintergrundbild zurück.",
+  "floatingCallPillLiveMeltDenied": "Live-Farbverlauf blieb aus; Hintergrundfarben aktiv"
 }

@@ -2912,4 +2912,50 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Utilisez votre empreinte, votre visage ou le verrouillage de l\'écran pour l\'ouvrir';
+
+  @override
+  String get floatingCallPill => 'Bulle d\'appel flottante';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Afficher une bulle lorsque l\'appel est réduit';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Requiert l\'autorisation Superposer aux autres applis';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Autorisez la superposition aux autres applis pour activer';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Affichée sous la barre d\'état (activez Accessibilité pour la placer à côté de l\'horloge)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Barre d\'état';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Activée à côté de l\'horloge';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Activez Bulle One Dialer dans Accessibilité. Pour les APK hors boutique sur Android 14, ouvrez Infos sur l\'appli › Autoriser les paramètres restreints.';
+
+  @override
+  String get floatingCallPillOffset => 'Décalage horizontal';
+
+  @override
+  String get floatingCallPillOffsetY => 'Décalage vertical';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Fusion couleur écran/vidéo';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'Session optionnelle en RAM seule (aucun enregistrement). Revient au fond d\'écran à l\'arrêt.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Fusion couleur désactivée ; couleurs du fond d\'écran utilisées';
 }

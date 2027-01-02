@@ -33,4 +33,16 @@
         <item>I\'ll call you later.</item>
         <item>Can\'t talk now. Call me later?</item>
     </string-array>
+    <!-- Floating call pill overlay -->
+    <string name="pill_mute">Mute</string>
+    <string name="pill_unmute">Unmute</string>
+    <string name="pill_active">Active</string>
+    <string name="pill_a11y_open">Ongoing call. Tap to open, long-press for controls</string>
+    <string name="pill_a11y_open_timed">Ongoing call, %1$s. Tap to open, long-press for controls</string>
+    <string name="pill_a11y_service_label">One Dialer Call Pill</string>
+    <string name="pill_a11y_service_summary">Shows the minimized call pill beside the status bar clock</string>
+    <string name="pill_a11y_service_description">Used only to place the minimized floating call pill inside the status bar beside the clock. Does not read screen content, capture events, or log activity.</string>
+    <string name="pill_live_melt_channel">Live color melt</string>
+    <string name="pill_live_melt_notification_title">Live glass color melt active</string>
+    <string name="pill_live_melt_notification_text">Sampling tiny RAM-only color swatches for this session. Nothing is recorded or saved.</string>
 </resources>

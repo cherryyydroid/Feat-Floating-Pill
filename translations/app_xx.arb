@@ -834,5 +834,18 @@
   "vaultImport": "Import into vault",
   "vaultExportMessage": "The exported file isn't encrypted: anyone who has it can read these contacts.",
   "vaultUninstallNote": "The vault is kept only on this phone, encrypted, and is never backed up. Uninstalling One Dialer or clearing its data deletes it, so export it first.",
-  "appLockedHint": "Use your fingerprint, face or screen lock to open it"
+  "appLockedHint": "Use your fingerprint, face or screen lock to open it",
+  "floatingCallPill": "Floating call pill",
+  "floatingCallPillSubtitle": "Show a floating pill when the call screen is minimized",
+  "floatingCallPillPermission": "Requires Display over other apps permission",
+  "floatingCallPillPermissionDenied": "Allow Display over other apps to turn this on",
+  "floatingCallPillFallbackActive": "Showing below the status bar (enable Accessibility for status bar placement)",
+  "floatingCallPillStatusBarTitle": "Status bar placement",
+  "floatingCallPillStatusBarOn": "Enabled beside the clock",
+  "floatingCallPillStatusBarHint": "Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.",
+  "floatingCallPillOffset": "Horizontal offset",
+  "floatingCallPillOffsetY": "Vertical offset",
+  "floatingCallPillLiveMelt": "Live screen/video color melt",
+  "floatingCallPillLiveMeltSubtitle": "Opt-in session: samples a tiny frame in RAM only (no recording). Falls back to wallpaper when stopped.",
+  "floatingCallPillLiveMeltDenied": "Live color melt stayed off; using wallpaper colors"
 }

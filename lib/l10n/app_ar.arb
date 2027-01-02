@@ -834,5 +834,18 @@
   "vaultImport": "استيراد إلى الخزنة",
   "vaultExportMessage": "الملف المُصدَّر غير مشفّر: يمكن لأي شخص لديه الملف قراءة جهات الاتصال هذه.",
   "vaultUninstallNote": "تُحفظ الخزنة على هذا الهاتف فقط، مشفّرة، ولا تُنسخ احتياطياً أبداً. إلغاء تثبيت One Dialer أو مسح بياناته يحذفها، لذا صدّرها أولاً.",
-  "appLockedHint": "استخدم البصمة أو الوجه أو قفل الشاشة لفتحه"
+  "appLockedHint": "استخدم البصمة أو الوجه أو قفل الشاشة لفتحه",
+  "floatingCallPill": "شريط المكالمة العائم",
+  "floatingCallPillSubtitle": "إظهار شريط عائم عند تصغير شاشة المكالمة",
+  "floatingCallPillPermission": "يتطلب إذن العرض فوق التطبيقات الأخرى",
+  "floatingCallPillPermissionDenied": "اسمح بالعرض فوق التطبيقات الأخرى لتفعيل هذا الخيار",
+  "floatingCallPillFallbackActive": "يظهر أسفل شريط الحالة (فعّل إمكانية الوصول لوضعه بجانب الساعة)",
+  "floatingCallPillStatusBarTitle": "موضع شريط الحالة",
+  "floatingCallPillStatusBarOn": "مفعّل بجانب الساعة",
+  "floatingCallPillStatusBarHint": "فعّل «شريط مكالمة One Dialer» في إمكانية الوصول. لتطبيقات APK المثبتة يدوياً على Android 14 افتح معلومات التطبيق › السماح بالإعدادات المقيدة أولاً.",
+  "floatingCallPillOffset": "إزاحة أفقية",
+  "floatingCallPillOffsetY": "إزاحة رأسية",
+  "floatingCallPillLiveMelt": "مزج ألوان الشاشة/الفيديو",
+  "floatingCallPillLiveMeltSubtitle": "جلسة اختيارية في الذاكرة فقط (دون تسجيل). يعود لخلفية الشاشة عند الإيقاف.",
+  "floatingCallPillLiveMeltDenied": "بقي مزج الألوان متوقفاً؛ يتم استخدام ألوان الخلفية"
 }

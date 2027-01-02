@@ -32,7 +32,10 @@ class DialerInCallService : InCallService() {
     private var pocketGuard = false
     private val handler = Handler(Looper.getMainLooper())
     private val onCallsChanged = {
-        CallNotifications.updateOngoing(this, CallManager.all())
+        val calls = CallManager.all()
+        CallNotifications.updateOngoing(this, calls)
+        FloatingCallPill.update(this)
+        LiveColorMeltService.onCallsChanged(this, calls.isNotEmpty())
         updateProximity()
         RecorderCompanion.onCallsChanged(this)
     }
@@ -44,6 +47,7 @@ class DialerInCallService : InCallService() {
      */
     private val onUnlocked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            FloatingCallPill.update(this@DialerInCallService)
             // Shown before the phone was locked: it may be coming back up with the unlock.
             if (InCallActivity.isLeft) return CallNotifications.restoreIfLeft(context)
             if (InCallActivity.isFullScreen || InCallActivity.isOpening) return
@@ -88,6 +92,8 @@ class DialerInCallService : InCallService() {
         CallManager.service = null
         CallNotifications.cancelIncoming(this)
         CallNotifications.cancelOngoing(this)
+        FloatingCallPill.hide()
+        LiveColorMeltService.onCallsChanged(this, hasCalls = false)
         proximityLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
     }
@@ -217,6 +223,7 @@ class DialerInCallService : InCallService() {
             val app = applicationContext
             android.os.Handler(mainLooper).postDelayed({ Thread { Vault.sweepCallLog(app) }.start() }, 3_000)
             CallNotifications.cancelIncoming(this)
+            FloatingCallPill.hide()
             // The app ran: a good moment for a due auto backup (never during a call).
             com.syedarhamraza.dialer.AutoBackup.runIfDue(this)
         }
@@ -253,7 +260,8 @@ class DialerInCallService : InCallService() {
 
     /** TelecomManager.showInCallScreen (the return-to-call banner) lands here; without it nothing opens. */
     override fun onBringToForeground(showDialpad: Boolean) {
-        if (CallManager.ringing != null) openRinging() else if (CallManager.all().isNotEmpty()) InCallActivity.start(this)
+        if (CallManager.ringing != null) openRinging()
+        else if (CallManager.all().isNotEmpty()) InCallActivity.start(this, showDialpad = showDialpad)
     }
 
     /**

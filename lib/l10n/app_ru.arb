@@ -834,5 +834,18 @@
   "vaultImport": "Импорт в сейф",
   "vaultExportMessage": "Экспортированный файл не зашифрован: любой, у кого он есть, сможет прочитать эти контакты.",
   "vaultUninstallNote": "Сейф хранится только на этом телефоне в зашифрованном виде и не попадает в резервные копии. Удаление One Dialer или очистка его данных удалит сейф, поэтому сначала экспортируйте его.",
-  "appLockedHint": "Откройте с помощью отпечатка, лица или блокировки экрана"
+  "appLockedHint": "Откройте с помощью отпечатка, лица или блокировки экрана",
+  "floatingCallPill": "Плавающее окно вызова",
+  "floatingCallPillSubtitle": "Показывать при сворачивании экрана вызова",
+  "floatingCallPillPermission": "Нужно разрешение «Поверх других окон»",
+  "floatingCallPillPermissionDenied": "Разрешите «Поверх других окон», чтобы включить",
+  "floatingCallPillFallbackActive": "Под строкой состояния (включите Спец. возможности для размещения у часов)",
+  "floatingCallPillStatusBarTitle": "В строке состояния",
+  "floatingCallPillStatusBarOn": "Включено рядом с часами",
+  "floatingCallPillStatusBarHint": "Включите «Окно вызова One Dialer» в Спец. возможностях. Для APK вне магазина на Android 14 сначала откройте О приложении › Разрешить ограниченные настройки.",
+  "floatingCallPillOffset": "Смещение по горизонтали",
+  "floatingCallPillOffsetY": "Смещение по вертикали",
+  "floatingCallPillLiveMelt": "Живой цвет экрана и видео",
+  "floatingCallPillLiveMeltSubtitle": "Разовый сеанс только в ОЗУ (без записи). При остановке возвращается к обоям.",
+  "floatingCallPillLiveMeltDenied": "Живой цвет отключён; используются цвета обоев"
 }

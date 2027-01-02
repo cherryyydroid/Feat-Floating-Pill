@@ -2888,4 +2888,50 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get appLockedHint =>
       'Açmak için parmak izi, yüz veya ekran kilidini kullanın';
+
+  @override
+  String get floatingCallPill => 'Yüzen arama balonu';
+
+  @override
+  String get floatingCallPillSubtitle =>
+      'Arama ekranı küçültüldüğünde yüzen balon göster';
+
+  @override
+  String get floatingCallPillPermission =>
+      'Diğer uygulamaların üzerinde göster izni gerekir';
+
+  @override
+  String get floatingCallPillPermissionDenied =>
+      'Açmak için Diğer uygulamaların üzerinde göster iznini verin';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Durum çubuğunun altında gösteriliyor (saat yanı için Erişilebilirlik\'i açın)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Durum çubuğu konumu';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Saatin yanında etkin';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Erişilebilirlik\'te One Dialer Arama Balonu\'nu açın. Android 14\'te dışarıdan yüklenen APK\'lar için önce Uygulama bilgileri › Kısıtlı ayarlara izin ver\'i açın.';
+
+  @override
+  String get floatingCallPillOffset => 'Yatay kaydırma';
+
+  @override
+  String get floatingCallPillOffsetY => 'Dikey kaydırma';
+
+  @override
+  String get floatingCallPillLiveMelt => 'Canlı ekran/video renk geçişi';
+
+  @override
+  String get floatingCallPillLiveMeltSubtitle =>
+      'İsteğe bağlı RAM oturumu (kayıt yok). Durunca duvar kâğıdı renklerine döner.';
+
+  @override
+  String get floatingCallPillLiveMeltDenied =>
+      'Canlı renk geçişi kapalı kaldı; duvar kâğıdı renkleri kullanılıyor';
 }
