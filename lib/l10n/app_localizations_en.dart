@@ -2892,4 +2892,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Allow Display over other apps to turn this on';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Showing below the status bar (enable Accessibility for status bar placement)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Status bar placement';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Enabled beside the clock';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.';
+
+  @override
+  String get floatingCallPillOffset => 'Horizontal offset';
 }

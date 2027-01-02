@@ -204,6 +204,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             "consumeContactAction" -> result.success(pendingContactAction).also { pendingContactAction = null }
             "consumeShowDialpad" -> result.success(showDialpadConsumer?.invoke() == true)
             "canDrawOverlays" -> result.success(Settings.canDrawOverlays(context))
+            "isPillAccessibilityEnabled" -> result.success(
+                com.syedarhamraza.dialer.telecom.CallPillOverlayService.isEnabled(context),
+            )
             "deleteCalls" -> {
                 val ids = call.argument<List<Number>>("ids").orEmpty().map(Number::toLong)
                 inBackground(result) { CallLogSource.delete(context, ids) }
@@ -758,11 +761,16 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 android.content.Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg),
                 intent,
             )
-            // Display over other apps (SYSTEM_ALERT_WINDOW) for the optional floating call pill.
+            // Display over other apps (SYSTEM_ALERT_WINDOW) for the optional floating call pill fallback.
             "overlay" -> listOf(
                 android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$pkg")),
                 android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
                 intent,
+            )
+            // Accessibility settings to enable the privacy-locked status bar pill overlay service.
+            "accessibility" -> listOf(
+                android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
             )
             else -> listOf(intent)
         }
@@ -951,6 +959,7 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
         )
         private val PILL_PREF_KEYS = setOf(
             "floatingCallPill",
+            "floatingPillOffsetDp",
             "callEffects",
             "visualEffects",
             "callGlass",

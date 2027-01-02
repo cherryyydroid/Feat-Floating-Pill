@@ -1,28 +1,80 @@
 package com.syedarhamraza.dialer.telecom
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Pure layout, gesture, and styling rules for [FloatingCallPill], kept Android-free so JVM tests
- * cover them directly.
+ * Pure placement, fallback, effects, layout, and 120Hz spring rules for [FloatingCallPill],
+ * kept Android-free so JVM tests verify them directly.
  */
 object FloatingPillRules {
-    enum class Side { LEFT, RIGHT }
+    enum class OverlayMode {
+        NONE,
+        ACCESSIBILITY_STATUS_BAR,
+        APP_OVERLAY_BELOW_STATUS_BAR,
+    }
 
-    /** Edge glow and lip parameters matching `glassLook` in `lib/features/in_call/call_controls.dart`. */
-    data class GlassLook(
-        val opacity: Float,
-        val strength: Float,
-        val bottomLip: Float,
-        val lipDp: Float,
-    )
+    /** Exact left-to-right order of the 5 strictly separate floating expanded components. */
+    val EXPANDED_COMPONENTS = listOf("photo", "info", "mute", "speaker", "end")
+
+    /** Horizontal offset slider bounds (dp) for fine-tuning alignment beside the status bar clock. */
+    const val OFFSET_MIN_DP = -48
+    const val OFFSET_MAX_DP = 120
+    const val DEFAULT_CLOCK_CLEARANCE_DP = 64
+    const val CLOCK_GAP_DP = 8
+    /** Default horizontal start (~28.5% from left edge) matching OxygenOS recorder pill beside clock on CPH2381. */
+    const val CLOCK_START_FRACTION = 0.285f
+
+    /** Minimized status bar pill exact OxygenOS recorder-pill proportions (dp). */
+    const val MIN_PILL_HEIGHT_DP = 24f
+    const val MIN_PILL_BADGE_DP = 20f
+    const val MIN_PILL_MIN_DP = 78f
+    const val MIN_PILL_MAX_DP = 104f
+
+    data class ExpandedRowLayout(
+        val marginDp: Float,
+        val gapDp: Float,
+        val buttonSizeDp: Float,
+        val capsuleWidthDp: Float,
+        val rowHeightDp: Float,
+    ) {
+        val totalWidthDp: Float
+            get() = marginDp * 2f + buttonSizeDp * 4f + capsuleWidthDp + gapDp * 4f
+    }
+
+    /** Lightweight analytic spring state driven directly by `Choreographer` frame deltas (120Hz). */
+    data class SpringState(
+        var value: Float = 0f,
+        var velocity: Float = 0f,
+        var target: Float = 0f,
+    ) {
+        fun snapTo(v: Float) {
+            value = v
+            target = v
+            velocity = 0f
+        }
+
+        /** Advances spring physics; returns true while still moving. */
+        fun step(dtSeconds: Float, stiffness: Float = 520f, damping: Float = 36f): Boolean {
+            val dt = dtSeconds.coerceIn(0.001f, 0.032f)
+            val force = (target - value) * stiffness
+            val damper = velocity * damping
+            velocity += (force - damper) * dt
+            value += velocity * dt
+            if (abs(target - value) < 0.0015f && abs(velocity) < 0.01f) {
+                value = target
+                velocity = 0f
+                return false
+            }
+            return true
+        }
+    }
 
     private val LEVEL_RANK = mapOf("off" to 0, "reduced" to 1, "full" to 2)
 
     /**
      * Picks the overlay's visual-effects level (`"full"`, `"reduced"`, or `"off"`). Any reduction
-     * in either [callEffects] or [visualEffects] wins so the pill never ignores a user's setting.
-     * When neither has been synced yet, falls back to [defaultTier].
+     * in either [callEffects] or [visualEffects] wins; when neither is set, falls back to [defaultTier].
      */
     fun resolveEffectsLevel(callEffects: String?, visualEffects: String?, defaultTier: String): String {
         val candidates = listOfNotNull(
@@ -33,31 +85,106 @@ object FloatingPillRules {
         return candidates.minBy { LEVEL_RANK.getValue(it) }
     }
 
-    /** Matches One Dialer's `glassLook` styles: `classic`, `soft` (default), or `bold`. */
-    fun resolveGlassLook(style: String?): GlassLook = when (style) {
-        "classic" -> GlassLook(opacity = 1.0f, strength = 1.0f, bottomLip = 1.0f, lipDp = 1.0f)
-        "bold" -> GlassLook(opacity = 0.5f, strength = 3.0f, bottomLip = 3.0f, lipDp = 2.0f)
-        else -> GlassLook(opacity = 0.5f, strength = 2.0f, bottomLip = 1.0f, lipDp = 1.0f)
+    /** Maps effects level to the AGSL shader's fluid weight (never returns an opaque black fallback). */
+    fun shaderEffectsWeight(level: String): Float = when (level) {
+        "full" -> 1.0f
+        "reduced" -> 0.35f
+        else -> 0.0f
     }
 
-    /** Whether the floating pill should currently be on screen. */
-    fun shouldShowPill(
+    /** Whether continuous 120Hz `Choreographer` fluid flow should run right now. */
+    fun shouldRunFluidTicker(
+        attached: Boolean,
+        interactive: Boolean,
+        powerSaveMode: Boolean,
+        effectsLevel: String,
+        animationsEnabled: Boolean,
+        morphing: Boolean,
+    ): Boolean {
+        if (!attached || !interactive) return false
+        if (morphing) return true
+        return animationsEnabled && !powerSaveMode && effectsLevel == "full"
+    }
+
+    /** Selects the overlay window host: privacy-locked AccessibilityService first, then fallback. */
+    fun selectOverlayMode(
         enabled: Boolean,
-        overlayAllowed: Boolean,
+        accessibilityServiceActive: Boolean,
+        canDrawOverlays: Boolean,
         hasOngoingCall: Boolean,
         hasRingingCall: Boolean,
         callScreenFullScreen: Boolean,
         interactive: Boolean,
         keyguardLocked: Boolean,
-    ): Boolean = enabled &&
-        overlayAllowed &&
-        hasOngoingCall &&
-        !hasRingingCall &&
-        !callScreenFullScreen &&
-        interactive &&
-        !keyguardLocked
+    ): OverlayMode {
+        if (!enabled || !hasOngoingCall || hasRingingCall || callScreenFullScreen || !interactive || keyguardLocked) {
+            return OverlayMode.NONE
+        }
+        return when {
+            accessibilityServiceActive -> OverlayMode.ACCESSIBILITY_STATUS_BAR
+            canDrawOverlays -> OverlayMode.APP_OVERLAY_BELOW_STATUS_BAR
+            else -> OverlayMode.NONE
+        }
+    }
 
-    /** Formats call duration as `M:SS`, switching to `H:MM:SS` at one hour. */
+    /** Clamps the user's horizontal status bar alignment slider offset. */
+    fun clampOffsetDp(offsetDp: Int): Int = offsetDp.coerceIn(OFFSET_MIN_DP, OFFSET_MAX_DP)
+
+    /**
+     * Computes non-draggable horizontal X for the minimized pill inside the status bar beside
+     * the left-aligned clock (~28.5% from the left edge when a left punch-hole cutout is present,
+     * keeping ~8dp past the clock) while staying strictly clear of [cutoutRightPx] and edges.
+     */
+    fun statusBarPillX(
+        cutoutRightPx: Int,
+        clockClearancePx: Int,
+        offsetPx: Int,
+        screenWidthPx: Int,
+        pillWidthPx: Int,
+        edgeMarginPx: Int,
+    ): Int {
+        val minSafeX = (cutoutRightPx + edgeMarginPx).coerceAtLeast(edgeMarginPx)
+        val fractionX = (screenWidthPx * CLOCK_START_FRACTION).roundToInt()
+        val defaultBase = if (cutoutRightPx > 0) {
+            maxOf(fractionX, cutoutRightPx + clockClearancePx)
+        } else {
+            maxOf(fractionX, clockClearancePx)
+        }
+        val desired = defaultBase + offsetPx
+        val maxSafeX = (screenWidthPx - pillWidthPx - edgeMarginPx).coerceAtLeast(minSafeX)
+        return desired.coerceIn(minSafeX, maxSafeX)
+    }
+
+    /** Centers the minimized pill vertically inside [statusBarHeightPx]. */
+    fun statusBarPillY(statusBarHeightPx: Int, pillHeightPx: Int): Int =
+        ((statusBarHeightPx - pillHeightPx) / 2).coerceAtLeast(0)
+
+    /** Anchors the fallback `TYPE_APPLICATION_OVERLAY` pill flush below the status bar. */
+    fun fallbackPillY(statusBarHeightPx: Int, topGapPx: Int): Int =
+        (statusBarHeightPx + topGapPx).coerceAtLeast(0)
+
+    /**
+     * Proportional sizing for the 5 strictly separate freestanding expanded components in one
+     * horizontal 4×1 row with open gaps: [Photo] [Info Capsule] [Mute] [Speaker] [End].
+     * Guaranteed to fit within [screenWidthDp] with zero horizontal overflow at 360dp–411dp+.
+     */
+    fun expandedRowLayout(screenWidthDp: Float): ExpandedRowLayout {
+        val width = screenWidthDp.coerceAtLeast(320f)
+        val marginDp = 10f
+        val usable = width - marginDp * 2f
+        val gapDp = ((width - 360f) / 51f * 2f + 6f).coerceIn(6f, 9f)
+        val buttonSizeDp = (usable * 0.125f).coerceIn(40f, 48f)
+        val capsuleWidthDp = (usable - buttonSizeDp * 4f - gapDp * 4f).coerceAtLeast(120f)
+        return ExpandedRowLayout(
+            marginDp = marginDp,
+            gapDp = gapDp,
+            buttonSizeDp = buttonSizeDp,
+            capsuleWidthDp = capsuleWidthDp,
+            rowHeightDp = buttonSizeDp,
+        )
+    }
+
+    /** Formats call duration as `MM:SS`, switching to `H:MM:SS` at one hour. */
     fun formatCallTimer(elapsedMillis: Long): String {
         val totalSeconds = (elapsedMillis / 1000L).coerceAtLeast(0L)
         val hours = totalSeconds / 3600L
@@ -66,55 +193,22 @@ object FloatingPillRules {
         return if (hours > 0L) {
             "%d:%02d:%02d".format(hours, minutes, seconds)
         } else {
-            "%d:%02d".format(minutes, seconds)
+            "%02d:%02d".format(minutes, seconds)
         }
     }
 
-    /** Milliseconds until the next whole-second tick so the displayed timer stays aligned. */
-    fun nextTickDelayMs(elapsedMillis: Long): Long {
-        val mod = (elapsedMillis.coerceAtLeast(0L)) % 1000L
-        return (1000L - mod).coerceAtLeast(100L)
+    /** Computes the top-left punch-hole / cutout rightmost clearance inside the status bar band. */
+    fun leftCutoutRightPx(
+        rects: List<IntArray>, // each [left, top, right, bottom]
+        statusBarHeightPx: Int,
+        screenWidthPx: Int,
+    ): Int {
+        val leftHalf = screenWidthPx / 2
+        return rects
+            .filter { it.size == 4 && it[1] < statusBarHeightPx && it[0] < leftHalf }
+            .maxOfOrNull { it[2] }
+            ?: 0
     }
 
-    /**
-     * Picks the edge the collapsed pill snaps to: a deliberate horizontal fling overrides the
-     * screen midpoint, otherwise the closer edge wins.
-     */
-    fun snapSide(centerX: Float, screenWidth: Int, velocityX: Float, flingThresholdPx: Float): Side = when {
-        velocityX > flingThresholdPx -> Side.RIGHT
-        velocityX < -flingThresholdPx -> Side.LEFT
-        centerX >= screenWidth / 2f -> Side.RIGHT
-        else -> Side.LEFT
-    }
-
-    fun snappedX(side: Side, screenWidth: Int, viewWidth: Int, marginPx: Int): Int {
-        val maxX = (screenWidth - viewWidth - marginPx).coerceAtLeast(marginPx)
-        return if (side == Side.LEFT) marginPx else maxX
-    }
-
-    fun clampY(y: Int, minY: Int, maxY: Int): Int {
-        if (maxY <= minY) return minY
-        return y.coerceIn(minY, maxY)
-    }
-
-    fun yFromRatio(ratio: Float, minY: Int, maxY: Int): Int {
-        if (maxY <= minY) return minY
-        val clamped = ratio.coerceIn(0f, 1f)
-        return (minY + (maxY - minY) * clamped).roundToInt()
-    }
-
-    fun ratioFromY(y: Int, minY: Int, maxY: Int): Float {
-        if (maxY <= minY) return 0f
-        return ((y - minY).toFloat() / (maxY - minY).toFloat()).coerceIn(0f, 1f)
-    }
-
-    fun expandedCardX(screenWidth: Int, cardWidth: Int): Int =
-        ((screenWidth - cardWidth) / 2).coerceAtLeast(0)
-
-    fun expandedCardY(pillY: Int, pillHeight: Int, cardHeight: Int, minY: Int, maxY: Int): Int {
-        val pillCenterY = pillY + pillHeight / 2
-        val desiredTop = pillCenterY - cardHeight / 2
-        val safeMax = (maxY - cardHeight).coerceAtLeast(minY)
-        return desiredTop.coerceIn(minY, safeMax)
-    }
+    fun dpToPx(density: Float, dp: Float): Int = (dp * density).roundToInt()
 }

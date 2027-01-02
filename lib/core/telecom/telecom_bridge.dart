@@ -81,6 +81,10 @@ class TelecomBridge {
   /// Whether Android allows this app to draw `SYSTEM_ALERT_WINDOW` overlays (Display over other apps).
   Future<bool> canDrawOverlays() async => await _methods.invokeMethod<bool>('canDrawOverlays') ?? false;
 
+  /// Whether the privacy-locked AccessibilityService for in-status-bar pill placement is enabled.
+  Future<bool> isPillAccessibilityEnabled() async =>
+      await _methods.invokeMethod<bool>('isPillAccessibilityEnabled') ?? false;
+
   /// Android's photo picker; returns the picked photo as upright JPEG bytes, or null. Large, to crop from:
   /// pass it through `cropPhoto` (Move and scale) before saving it.
   Future<Uint8List?> pickPhoto() => _methods.invokeMethod<Uint8List>('pickPhoto');

@@ -2923,4 +2923,21 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Consenti Mostra sopra altre app per attivarla';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Mostrata sotto la barra di stato (attiva Accessibilità per affiancarla all\'orologio)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Posizione nella barra di stato';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Attiva accanto all\'orologio';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Attiva Pillola chiamata One Dialer in Accessibilità. Per APK installati manualmente su Android 14, apri prima Info app › Consenti impostazioni limitate.';
+
+  @override
+  String get floatingCallPillOffset => 'Spostamento orizzontale';
 }

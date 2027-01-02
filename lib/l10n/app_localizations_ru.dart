@@ -2952,4 +2952,21 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Разрешите «Поверх других окон», чтобы включить';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Под строкой состояния (включите Спец. возможности для размещения у часов)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'В строке состояния';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Включено рядом с часами';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Включите «Окно вызова One Dialer» в Спец. возможностях. Для APK вне магазина на Android 14 сначала откройте О приложении › Разрешить ограниченные настройки.';
+
+  @override
+  String get floatingCallPillOffset => 'Смещение по горизонтали';
 }

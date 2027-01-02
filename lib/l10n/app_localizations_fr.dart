@@ -2927,4 +2927,21 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Autorisez la superposition aux autres applis pour activer';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Affichée sous la barre d\'état (activez Accessibilité pour la placer à côté de l\'horloge)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Barre d\'état';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Activée à côté de l\'horloge';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Activez Bulle One Dialer dans Accessibilité. Pour les APK hors boutique sur Android 14, ouvrez Infos sur l\'appli › Autoriser les paramètres restreints.';
+
+  @override
+  String get floatingCallPillOffset => 'Décalage horizontal';
 }

@@ -12,24 +12,34 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final calls = <MethodCall>[];
   var overlayAllowed = false;
+  var a11yEnabled = false;
   var savedPill = false;
+  var savedOffset = 0;
 
   setUp(() {
     calls.clear();
     overlayAllowed = false;
+    a11yEnabled = false;
     savedPill = false;
+    savedOffset = 0;
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
       calls.add(call);
       switch (call.method) {
         case 'getCallSettings':
-          return <String, Object?>{'floatingCallPill': savedPill};
+          return <String, Object?>{
+            'floatingCallPill': savedPill,
+            'floatingPillOffsetDp': savedOffset,
+          };
         case 'canDrawOverlays':
           return overlayAllowed;
+        case 'isPillAccessibilityEnabled':
+          return a11yEnabled;
         case 'setCallSetting':
           final args = call.arguments as Map<Object?, Object?>;
           if (args['key'] == 'floatingCallPill') savedPill = args['value'] == true;
+          if (args['key'] == 'floatingPillOffsetDp') savedOffset = (args['value']! as num).toInt();
           return null;
         case 'openSystemSettings':
           return null;
@@ -62,7 +72,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('toggling Floating call pill requests overlay permission and turns on after grant', (tester) async {
+  testWidgets('toggling Floating call pill requests overlay fallback and shows fallback subtitle after grant', (
+    tester,
+  ) async {
     await openIncomingSettings(tester);
     expect(find.text('Floating call pill'), findsOneWidget);
     expect(find.text('Requires Display over other apps permission'), findsOneWidget);
@@ -76,11 +88,64 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(savedPill, isTrue);
-    expect(find.text('Show a floating pill when the call screen is minimized'), findsOneWidget);
+    expect(
+      find.text('Showing below the status bar (enable Accessibility for status bar placement)'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Floating call pill'));
     await tester.pumpAndSettle();
     expect(savedPill, isFalse);
+  });
+
+  testWidgets('Accessibility enabled turns pill on without overlay permission and shows status bar placement active', (
+    tester,
+  ) async {
+    a11yEnabled = true;
+    await openIncomingSettings(tester);
+    expect(find.text('Enabled beside the clock'), findsOneWidget);
+
+    await tester.tap(find.text('Floating call pill'));
+    await tester.pumpAndSettle();
+    expect(savedPill, isTrue);
+    expect(calls.any((c) => c.method == 'openSystemSettings' && c.arguments['page'] == 'overlay'), isFalse);
+    expect(find.text('Show a floating pill when the call screen is minimized'), findsOneWidget);
+  });
+
+  testWidgets('Status bar placement row shows Android 14 restricted-settings note and opens Accessibility settings', (
+    tester,
+  ) async {
+    await openIncomingSettings(tester);
+    expect(
+      find.textContaining('Allow restricted settings'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Status bar placement'));
+    await tester.pumpAndSettle();
+    expect(
+      calls.any((c) => c.method == 'openSystemSettings' && c.arguments['page'] == 'accessibility'),
+      isTrue,
+    );
+  });
+
+  testWidgets('Horizontal offset slider updates label and persists floatingPillOffsetDp', (tester) async {
+    await openIncomingSettings(tester);
+    expect(find.text('Horizontal offset'), findsOneWidget);
+    expect(find.text('0 dp'), findsOneWidget);
+
+    final sliderFinder = find.byType(Slider);
+    expect(sliderFinder, findsOneWidget);
+    await tester.ensureVisible(sliderFinder);
+    await tester.pumpAndSettle();
+    await tester.drag(sliderFinder, const Offset(80, 0));
+    await tester.pumpAndSettle();
+
+    expect(savedOffset, isNot(0));
+    expect(
+      calls.any((c) => c.method == 'setCallSetting' && c.arguments['key'] == 'floatingPillOffsetDp'),
+      isTrue,
+    );
   });
 
   testWidgets('returning without overlay permission keeps Floating call pill off and shows notice', (tester) async {

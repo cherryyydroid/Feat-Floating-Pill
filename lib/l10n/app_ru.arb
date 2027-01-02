@@ -838,5 +838,10 @@
   "floatingCallPill": "Плавающее окно вызова",
   "floatingCallPillSubtitle": "Показывать при сворачивании экрана вызова",
   "floatingCallPillPermission": "Нужно разрешение «Поверх других окон»",
-  "floatingCallPillPermissionDenied": "Разрешите «Поверх других окон», чтобы включить"
+  "floatingCallPillPermissionDenied": "Разрешите «Поверх других окон», чтобы включить",
+  "floatingCallPillFallbackActive": "Под строкой состояния (включите Спец. возможности для размещения у часов)",
+  "floatingCallPillStatusBarTitle": "В строке состояния",
+  "floatingCallPillStatusBarOn": "Включено рядом с часами",
+  "floatingCallPillStatusBarHint": "Включите «Окно вызова One Dialer» в Спец. возможностях. Для APK вне магазина на Android 14 сначала откройте О приложении › Разрешить ограниченные настройки.",
+  "floatingCallPillOffset": "Смещение по горизонтали"
 }

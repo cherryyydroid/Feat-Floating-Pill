@@ -2927,4 +2927,21 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Permite Mostrar sobre otras apps para activarlo';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Se muestra bajo la barra de estado (activa Accesibilidad para ponerla junto al reloj)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'En la barra de estado';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Activada junto al reloj';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Activa Píldora One Dialer en Accesibilidad. Para APK externos en Android 14, abre primero Info. de la app › Permitir ajustes restringidos.';
+
+  @override
+  String get floatingCallPillOffset => 'Ajuste horizontal';
 }

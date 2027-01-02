@@ -5143,6 +5143,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow Display over other apps to turn this on'**
   String get floatingCallPillPermissionDenied;
+
+  /// No description provided for @floatingCallPillFallbackActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing below the status bar (enable Accessibility for status bar placement)'**
+  String get floatingCallPillFallbackActive;
+
+  /// No description provided for @floatingCallPillStatusBarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Status bar placement'**
+  String get floatingCallPillStatusBarTitle;
+
+  /// No description provided for @floatingCallPillStatusBarOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled beside the clock'**
+  String get floatingCallPillStatusBarOn;
+
+  /// No description provided for @floatingCallPillStatusBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.'**
+  String get floatingCallPillStatusBarHint;
+
+  /// No description provided for @floatingCallPillOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal offset'**
+  String get floatingCallPillOffset;
 }
 
 class _AppLocalizationsDelegate

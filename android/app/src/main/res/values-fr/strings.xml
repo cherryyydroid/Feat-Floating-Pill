@@ -35,16 +35,10 @@
     </string-array>
     <string name="pill_mute">Muet</string>
     <string name="pill_unmute">Activer le son</string>
-    <string name="pill_keypad">Clavier</string>
-    <string name="pill_hold">En attente</string>
-    <string name="pill_resume">Reprendre</string>
-    <string name="pill_record">Enreg.</string>
-    <string name="pill_stop_recording">Arrêter</string>
-    <string name="pill_add_call">Ajouter</string>
-    <string name="pill_merge">Fusionner</string>
-    <string name="pill_open">Ouvrir</string>
-    <string name="pill_collapse">Réduire</string>
-    <string name="pill_end">Terminer</string>
+    <string name="pill_active">Active</string>
     <string name="pill_a11y_open">Appel en cours. Touchez pour ouvrir, maintenez pour les commandes</string>
     <string name="pill_a11y_open_timed">Appel en cours, %1$s. Touchez pour ouvrir, maintenez pour les commandes</string>
+    <string name="pill_a11y_service_label">Bulle One Dialer</string>
+    <string name="pill_a11y_service_summary">Affiche la bulle réduite à côté de l\'horloge</string>
+    <string name="pill_a11y_service_description">Utilisé uniquement pour placer la bulle d\'appel réduite dans la barre d\'état à côté de l\'horloge. Ne lit pas l\'écran, ne capte aucun événement et ne journalise aucune activité.</string>
 </resources>

@@ -33,16 +33,10 @@
     </string-array>
     <string name="pill_mute">Silenciar</string>
     <string name="pill_unmute">Activar audio</string>
-    <string name="pill_keypad">Teclado</string>
-    <string name="pill_hold">Retener</string>
-    <string name="pill_resume">Reanudar</string>
-    <string name="pill_record">Grabar</string>
-    <string name="pill_stop_recording">Detener</string>
-    <string name="pill_add_call">Añadir</string>
-    <string name="pill_merge">Combinar</string>
-    <string name="pill_open">Abrir</string>
-    <string name="pill_collapse">Minimizar</string>
-    <string name="pill_end">Finalizar</string>
+    <string name="pill_active">Activa</string>
     <string name="pill_a11y_open">Llamada en curso. Toca para abrir, mantén pulsado para controles</string>
     <string name="pill_a11y_open_timed">Llamada en curso, %1$s. Toca para abrir, mantén pulsado para controles</string>
+    <string name="pill_a11y_service_label">Píldora One Dialer</string>
+    <string name="pill_a11y_service_summary">Muestra la píldora minimizada junto al reloj</string>
+    <string name="pill_a11y_service_description">Se usa solo para colocar la píldora minimizada en la barra de estado junto al reloj. No lee la pantalla, no captura eventos ni registra actividad.</string>
 </resources>

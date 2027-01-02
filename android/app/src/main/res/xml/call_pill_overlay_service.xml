@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minimal, privacy-locked AccessibilityService used solely to host the minimized
+     call pill via TYPE_ACCESSIBILITY_OVERLAY beside the status bar clock.
+     Zero accessibility events, zero screen-reading, zero gestures or key filtering. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes=""
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canPerformGestures="false"
+    android:canRequestFilterKeyEvents="false"
+    android:canRequestTouchExplorationMode="false"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/pill_a11y_service_description"
+    android:notificationTimeout="0"
+    android:summary="@string/pill_a11y_service_summary" />

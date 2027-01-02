@@ -2929,4 +2929,21 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Erlaube „Über anderen Apps einblenden“, um dies zu aktivieren';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Unter der Statusleiste (für Platzierung neben der Uhr Bedienungshilfen aktivieren)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Statusleisten-Position';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Neben der Uhr aktiviert';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Aktiviere „One Dialer Anrufpille“ in den Bedienungshilfen. Bei Sideload-APKs auf Android 14 zuerst App-Info › Eingeschränkte Einstellungen zulassen öffnen.';
+
+  @override
+  String get floatingCallPillOffset => 'Horizontale Position';
 }

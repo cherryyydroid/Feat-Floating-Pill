@@ -1,155 +1,268 @@
 package com.syedarhamraza.dialer.telecom
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.KeyguardManager
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.text.TextUtils
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
 import com.syedarhamraza.dialer.AppLanguage
 import com.syedarhamraza.dialer.DeviceTier
 import com.syedarhamraza.dialer.InCallActivity
-import com.syedarhamraza.dialer.MainActivity
 import com.syedarhamraza.dialer.R
 import com.syedarhamraza.dialer.telecom.CallGlyphView.Glyph
-import kotlin.math.hypot
+import com.syedarhamraza.dialer.telecom.FloatingPillRules.OverlayMode
+import com.syedarhamraza.dialer.telecom.FloatingPillRules.SpringState
+import java.util.concurrent.Executors
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Native Kotlin `SYSTEM_ALERT_WINDOW` floating call pill shown when the active call screen is
- * minimized (Home, Recents, or another app) without booting a Flutter engine.
+ * Non-draggable Liquid Glass floating call pill with true 120Hz `Choreographer`-locked motion and
+ * single-part rimless semi-mercury AGSL shaders (zero `FLAG_BLUR_BEHIND`, zero `MediaProjection`).
  *
- * - Collapsed: draggable edge-snapping Liquid Glass pill showing live status/timer. Single tap
- *   reopens [InCallActivity] full screen; long press expands into the 4×2 quick-control card.
- * - Expanded: 4×2 frosted glass card with Mute, Speaker, Keypad, Hold/Resume, Record (only when
- *   One Recorder is installed), Add call / Merge, Open, and End call.
- * - Visual effects follow `CallPrefs` (`callEffects`, `visualEffects`, `callGlass`, `callAnimations`)
- *   via [FloatingPillRules.resolveEffectsLevel] and [LiquidGlassDrawable].
+ * - **Minimized:** hosted inside the status bar beside the clock via the privacy-locked
+ *   [CallPillOverlayService] (`TYPE_ACCESSIBILITY_OVERLAY`), or cleanly falling back to
+ *   `TYPE_APPLICATION_OVERLAY` flush right below the status bar when not enabled.
+ *   Single tap reopens [InCallActivity] full screen; long press expands the 5-part row.
+ * - **Expanded:** 100% transparent root container (`background = null`) hosting 5 strictly separate
+ *   freestanding components in one horizontal 4×1 row with open gaps:
+ *   `[Photo/Logo] [Info Capsule] [Mute] [Speaker] [Light-Red Mercury End]`.
+ *   Tap outside or press Back to collapse back into the minimized pill.
  *
  * Main thread only (matching [CallManager]).
  */
 object FloatingCallPill {
-    private const val PREFS = "floating_pill"
-    private const val KEY_SIDE = "side"
-    private const val KEY_Y_RATIO = "y_ratio"
+    private const val EDGE_MARGIN_DP = 6f
+    private const val FALLBACK_TOP_GAP_DP = 4f
+    private const val EXPANDED_TOP_GAP_DP = 8f
+    private const val END_TINT_MIX = 0.62f
+    private const val MIN_BADGE_GAP_DP = 6f
+    private const val MIN_BADGE_INSET_DP = 2f
+    private const val MIN_END_PADDING_DP = 10f
 
-    private const val PILL_HEIGHT_DP = 44
-    private const val PILL_MIN_WIDTH_DP = 108
-    private const val PILL_MAX_WIDTH_DP = 188
-    private const val EDGE_MARGIN_DP = 8
-    private const val CARD_MAX_WIDTH_DP = 340
-    private const val CARD_MARGIN_DP = 12
-    private const val CARD_RADIUS_DP = 28f
-    private const val SNAP_DURATION_MS = 260L
-    private const val EXPAND_DURATION_MS = 220L
-    private const val COLLAPSE_DURATION_MS = 160L
-    private const val DEFAULT_Y_RATIO = 0.22f
-
-    private val SPRING_EASE = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val main = Handler(Looper.getMainLooper())
+    private val photoIo = Executors.newSingleThreadExecutor()
 
     private var appContext: Context? = null
+    private var hostContext: Context? = null
     private var windowManager: WindowManager? = null
     private var rootView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var currentMode: OverlayMode = OverlayMode.NONE
     private var expanded = false
-    private var recordingBusy = false
-    private var receiversRegistered = false
+    private var activeCallId: String? = null
+    private var activeNumber: String? = null
+    private var peakRefreshRate = 60f
+
+    // Pre-allocated semi-mercury surfaces (compiled once, reused with zero per-frame allocations).
+    private val minPillGlass = SemiMercuryGlassSurface()
+    private val photoRimGlass = SemiMercuryGlassSurface()
+    private val infoGlass = SemiMercuryGlassSurface()
+    private val muteGlass = SemiMercuryGlassSurface()
+    private val speakerGlass = SemiMercuryGlassSurface()
+    private val endGlass = SemiMercuryGlassSurface(
+        tintColor = MercuryPalette.END_MERCURY_RED,
+        baseTintMix = END_TINT_MIX,
+    )
+
+    // Minimized view refs
+    private var minPillSurface: MercurySurfaceView? = null
+    private var minBadgeView: CirclePhotoView? = null
+    private var minTimerText: TextView? = null
+    private var lastMinTextLen = -1
+
+    // Expanded 5 standalone component refs
+    private var expandedRow: LinearLayout? = null
+    private var photoView: CirclePhotoView? = null
+    private var infoView: MercurySurfaceView? = null
+    private var infoNameText: TextView? = null
+    private var infoStatusText: TextView? = null
+    private var muteView: MercurySurfaceView? = null
+    private var muteGlyph: CallGlyphView? = null
+    private var speakerView: MercurySurfaceView? = null
+    private var speakerGlyph: CallGlyphView? = null
+    private var endView: MercurySurfaceView? = null
+    private var endGlyph: CallGlyphView? = null
+
+    // Cached caller photo + palette
+    private val photoCache = HashMap<String, Bitmap?>()
+    private val photoPaletteCache = HashMap<String, Pair<Int, Int>?>()
+    private var currentPhotoPalette: Pair<Int, Int>? = null
+    private var wallpaperColors: WallpaperColors? = null
+    private var palette: MercuryPalette? = null
+
+    // Style & settings
+    private var effectsLevel = "full"
+    private var animationsEnabled = true
+    private var offsetDp = 0
+    private var powerSaveMode = false
+    private var lastDisplayedSecond = -1L
+
+    // 120Hz Choreographer-locked state & springs (strictly GPU properties, zero requestLayout per frame)
+    private val choreographer by lazy(LazyThreadSafetyMode.NONE) { Choreographer.getInstance() }
+    private var tickerRunning = false
+    private var lastFrameNanos = 0L
+    private var shaderTimeSec = 0f
+
+    private val morphSpring = SpringState(0f, 0f, 0f)
+    private val minPressSpring = SpringState(1f, 0f, 1f)
+    private val photoPressSpring = SpringState(1f, 0f, 1f)
+    private val infoPressSpring = SpringState(1f, 0f, 1f)
+    private val mutePressSpring = SpringState(1f, 0f, 1f)
+    private val speakerPressSpring = SpringState(1f, 0f, 1f)
+    private val endPressSpring = SpringState(1f, 0f, 1f)
+    private val muteActiveSpring = SpringState(0f, 0f, 0f)
+    private val speakerActiveSpring = SpringState(0f, 0f, 0f)
+
+    private var collapsingOut = false
+    private var backCallback: Any? = null
+    private var watchersRegistered = false
+    private var wallpaperListenerRegistered = false
     private var configCallbacks: ComponentCallbacks? = null
 
-    private var snapAnimator: ValueAnimator? = null
-    private var pulseAnimator: ValueAnimator? = null
-
-    // Collapsed view handles
-    private var collapsedSurface: LinearLayout? = null
-    private var collapsedGlass: LiquidGlassDrawable? = null
-    private var collapsedBadge: FrameLayout? = null
-    private var collapsedBadgeGlyph: CallGlyphView? = null
-    private var collapsedStatus: TextView? = null
-    private var collapsedMute: CallGlyphView? = null
-    private var collapsedRecDot: View? = null
-
-    // Expanded view handles
-    private var expandedSurface: LinearLayout? = null
-    private var expandedGlass: LiquidGlassDrawable? = null
-    private var expandedDot: View? = null
-    private var expandedRecDot: View? = null
-    private var expandedTitle: TextView? = null
-    private var expandedTimer: TextView? = null
-    private var expandedCollapseBtn: FrameLayout? = null
-    private var expandedDivider: View? = null
-    private var expandedGridRow1: LinearLayout? = null
-    private var expandedGridRow2: LinearLayout? = null
-    private var activeCallId: String? = null
-    private var pulseTarget: View? = null
-
-    // Current style
-    private var effectsLevel = "full"
-    private var glassStyle = "soft"
-    private var animationsEnabled = true
-
-    private val timerTick = object : Runnable {
-        override fun run() {
-            val ctx = appContext ?: return
-            val root = rootView ?: return
-            if (!root.isAttachedToWindow) return
-            val ongoing = CallNotifications.shownOngoing(CallManager.all()) ?: return hide()
-            val call = ongoing.second
-            val state = CallManager.stateOf(call)
-            val connectTime = call.details.connectTimeMillis
-            if (state == Call.STATE_ACTIVE && connectTime > 0L) {
-                val elapsed = (System.currentTimeMillis() - connectTime).coerceAtLeast(0L)
-                updateTimerText(ctx, elapsed, state)
-                main.postDelayed(this, FloatingPillRules.nextTickDelayMs(elapsed))
+    private val wallpaperListener = WallpaperManager.OnColorsChangedListener { colors, which ->
+        if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
+            main.post {
+                wallpaperColors = colors
+                appContext?.let { rebuildPalette(it) }
             }
         }
     }
 
-    private val screenReceiver = object : BroadcastReceiver() {
+    private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> hide()
+                Intent.ACTION_SCREEN_OFF -> {
+                    stopTicker()
+                    hide()
+                }
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                    powerSaveMode = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+                    syncTickerState()
+                }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> update(context)
             }
         }
     }
 
-    /** Re-evaluates whether the pill should be shown, refreshed, or dismissed. */
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!tickerRunning) return
+            val ctx = appContext ?: return stopTicker()
+            if (rootView == null) return stopTicker()
+
+            val dt = if (lastFrameNanos == 0L) 0.00833f else ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0.001f, 0.032f)
+            lastFrameNanos = frameTimeNanos
+
+            val interactive = ctx.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+            if (!interactive) {
+                stopTicker()
+                return
+            }
+
+            if (animationsEnabled && !powerSaveMode && effectsLevel == "full") {
+                shaderTimeSec += dt
+            }
+
+            var moving = false
+            moving = morphSpring.step(dt, stiffness = 480f, damping = 34f) || moving
+            moving = minPressSpring.step(dt, stiffness = 620f, damping = 36f) || moving
+            moving = photoPressSpring.step(dt, stiffness = 620f, damping = 36f) || moving
+            moving = infoPressSpring.step(dt, stiffness = 620f, damping = 36f) || moving
+            moving = mutePressSpring.step(dt, stiffness = 620f, damping = 36f) || moving
+            moving = speakerPressSpring.step(dt, stiffness = 620f, damping = 36f) || moving
+            moving = endPressSpring.step(dt, stiffness = 620f, damping = 36f) || moving
+            moving = muteActiveSpring.step(dt, stiffness = 540f, damping = 34f) || moving
+            moving = speakerActiveSpring.step(dt, stiffness = 540f, damping = 34f) || moving
+
+            applyGpuFrame(ctx)
+
+            if (collapsingOut && !moving && morphSpring.value <= 0.01f) {
+                collapsingOut = false
+                finishCollapseToMinimized(ctx)
+                return
+            }
+
+            if (FloatingPillRules.shouldRunFluidTicker(
+                    attached = rootView != null,
+                    interactive = interactive,
+                    powerSaveMode = powerSaveMode,
+                    effectsLevel = effectsLevel,
+                    animationsEnabled = animationsEnabled,
+                    morphing = moving || collapsingOut,
+                )
+            ) {
+                choreographer.postFrameCallback(this)
+            } else {
+                tickerRunning = false
+                lastFrameNanos = 0L
+                rootView?.let { RefreshRateHelper.applyToView(it, 0f) }
+            }
+        }
+    }
+
+    /** Called by [CallPillOverlayService] when bound/unbound so the host upgrades or falls back live. */
+    fun onOverlayHostChanged(context: Context) {
+        val app = context.applicationContext
+        main.post {
+            val hadView = rootView != null
+            val wasExpanded = expanded
+            hide()
+            update(app)
+            if (hadView && wasExpanded && rootView != null) {
+                expandToFivePartRow(app, animate = false)
+            }
+        }
+    }
+
+    /** Re-evaluates overlay host, visibility, and active call state. */
     fun update(context: Context) {
         val app = context.applicationContext
         appContext = app
@@ -160,98 +273,124 @@ object FloatingCallPill {
 
         val prefs = CallPrefs.read(app)
         val enabled = prefs["floatingCallPill"] == true
-        val overlayAllowed = Settings.canDrawOverlays(app)
         val calls = CallManager.all()
         val ongoing = CallNotifications.shownOngoing(calls)
         val hasRinging = calls.any { CallManager.stateOf(it.second) == Call.STATE_RINGING }
         val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive ?: true
         val keyguardLocked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
+        val a11yService = CallPillOverlayService.instance
+        val canDrawOverlays = Settings.canDrawOverlays(app)
 
-        val show = FloatingPillRules.shouldShowPill(
+        val desiredMode = FloatingPillRules.selectOverlayMode(
             enabled = enabled,
-            overlayAllowed = overlayAllowed,
+            accessibilityServiceActive = a11yService != null,
+            canDrawOverlays = canDrawOverlays,
             hasOngoingCall = ongoing != null,
             hasRingingCall = hasRinging,
             callScreenFullScreen = InCallActivity.isFullScreen,
             interactive = interactive,
             keyguardLocked = keyguardLocked,
         )
-        if (!show || ongoing == null) {
+
+        if (desiredMode == OverlayMode.NONE || ongoing == null) {
             hide()
             return
         }
 
         readStyle(app, prefs)
+        powerSaveMode = app.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+        if (wallpaperColors == null) wallpaperColors = MercuryPalette.readWallpaperColors(app)
+        rebuildPalette(app, notify = false)
+
+        val hostChanged = desiredMode != currentMode ||
+            (desiredMode == OverlayMode.ACCESSIBILITY_STATUS_BAR && hostContext !== a11yService)
         val (callId, call) = ongoing
         val callChanged = activeCallId != callId
         activeCallId = callId
 
-        if (rootView == null) {
-            expanded = false
-            attach(app, callId, call)
-        } else {
-            if (callChanged) recordingBusy = false
-            bind(app, callId, call)
+        val number = call.details.handle?.schemeSpecificPart
+        if (number != activeNumber || callChanged) {
+            activeNumber = number
+            loadCallerPhotoAsync(app, number)
         }
+
+        if (rootView == null || hostChanged) {
+            val keepExpanded = expanded && hostChanged
+            detachOnly()
+            currentMode = desiredMode
+            hostContext = if (desiredMode == OverlayMode.ACCESSIBILITY_STATUS_BAR) a11yService else app
+            if (keepExpanded) {
+                expandToFivePartRow(app, animate = false)
+            } else {
+                expanded = false
+                collapsingOut = false
+                attachMinimized(app, call)
+            }
+        } else {
+            bindCallState(app, call)
+            repositionCurrent(app)
+        }
+
+        syncTickerState()
     }
 
-    /** Refreshes visual-effects style and visibility after any relevant setting changes. */
+    /** Refreshes shader level, offset slider, and visibility immediately after Settings changes. */
     fun onSettingsChanged(context: Context) {
         val app = context.applicationContext
         if (Looper.myLooper() != Looper.getMainLooper()) {
             main.post { onSettingsChanged(app) }
             return
         }
-        LiquidGlassDrawable.clearCache()
         val prefs = CallPrefs.read(app)
         readStyle(app, prefs)
-        collapsedGlass?.updateStyle(effectsLevel, glassStyle)
-        expandedGlass?.updateStyle(effectsLevel, glassStyle)
-        applyElevation()
         update(app)
     }
 
-    /** Removes the overlay immediately and stops all pending timer callbacks and animations. */
+    /** Immediately removes the overlay window, unregisters watchers, and stops the 120Hz ticker. */
     fun hide() {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             main.post { hide() }
             return
         }
-        main.removeCallbacks(timerTick)
-        snapAnimator?.cancel()
-        snapAnimator = null
-        pulseAnimator?.cancel()
-        pulseAnimator = null
+        stopTicker()
+        detachOnly()
+        unregisterWatchers()
+        currentMode = OverlayMode.NONE
+        hostContext = null
+        expanded = false
+        collapsingOut = false
+        activeCallId = null
+        activeNumber = null
+        currentPhotoPalette = null
+        lastDisplayedSecond = -1L
+        lastMinTextLen = -1
+        morphSpring.snapTo(0f)
+    }
+
+    private fun detachOnly() {
+        unregisterBackCallback(rootView)
         val wm = windowManager
         val view = rootView
         if (wm != null && view != null) {
             runCatching { wm.removeViewImmediate(view) }
                 .onFailure { runCatching { wm.removeView(view) } }
         }
-        unregisterWatchers()
         rootView = null
         layoutParams = null
-        collapsedSurface = null
-        collapsedGlass = null
-        collapsedBadge = null
-        collapsedBadgeGlyph = null
-        collapsedStatus = null
-        collapsedMute = null
-        collapsedRecDot = null
-        expandedSurface = null
-        expandedGlass = null
-        expandedDot = null
-        expandedRecDot = null
-        expandedTitle = null
-        expandedTimer = null
-        expandedCollapseBtn = null
-        expandedDivider = null
-        expandedGridRow1 = null
-        expandedGridRow2 = null
-        expanded = false
-        activeCallId = null
-        pulseTarget = null
-        recordingBusy = false
+        minPillSurface = null
+        minBadgeView = null
+        minTimerText = null
+        expandedRow = null
+        photoView = null
+        infoView = null
+        infoNameText = null
+        infoStatusText = null
+        muteView = null
+        muteGlyph = null
+        speakerView = null
+        speakerGlyph = null
+        endView = null
+        endGlyph = null
     }
 
     private fun readStyle(context: Context, prefs: Map<String, Any>) {
@@ -261,18 +400,17 @@ object FloatingCallPill {
             visualEffects = prefs["visualEffects"] as? String,
             defaultTier = defaultTier,
         )
-        glassStyle = (prefs["callGlass"] as? String)?.takeIf { it in setOf("classic", "soft", "bold") } ?: "soft"
         val userAnim = prefs["callAnimations"] != false
         val systemScale = runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }.getOrDefault(1f)
         animationsEnabled = userAnim && systemScale > 0f && effectsLevel != "off"
+        offsetDp = FloatingPillRules.clampOffsetDp((prefs["floatingPillOffsetDp"] as? Number)?.toInt() ?: 0)
     }
 
-    /** Fast non-EGL fallback tier until Flutter syncs the saved visual-effects settings. */
     private fun fastDeviceTier(context: Context): String {
-        val activities = context.getSystemService(android.app.ActivityManager::class.java)
-        val mem = android.app.ActivityManager.MemoryInfo().also { activities?.getMemoryInfo(it) }
+        val activities = context.getSystemService(ActivityManager::class.java)
+        val mem = ActivityManager.MemoryInfo().also { activities?.getMemoryInfo(it) }
         val soc = if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else null
         val platform = runCatching {
             Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
@@ -284,43 +422,67 @@ object FloatingCallPill {
         return pick.tier
     }
 
-    private fun attach(app: Context, callId: String, call: Call) {
-        val wm = app.getSystemService(WindowManager::class.java) ?: return
+    private fun rebuildPalette(app: Context, notify: Boolean = true) {
+        palette = MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        if (notify) {
+            applyAdaptiveColors()
+            invalidateGlassViews()
+        }
+    }
+
+    private fun attachMinimized(app: Context, call: Call) {
+        val host = hostContext ?: app
+        val wm = host.getSystemService(WindowManager::class.java) ?: return
         windowManager = wm
-        val view = buildCollapsedView(app)
-        bind(app, callId, call)
-        val bounds = screenBounds(wm, app)
+
+        val view = buildMinimizedView(app)
+        val metrics = displayMetricsInfo(wm, host)
         val density = app.resources.displayMetrics.density
-        val marginPx = dp(density, EDGE_MARGIN_DP)
+        val pillH = dp(density, FloatingPillRules.MIN_PILL_HEIGHT_DP)
+
+        minPillSurface?.minimumHeight = pillH
+        lastMinTextLen = -1
+        bindCallState(app, call)
 
         view.measure(
-            View.MeasureSpec.makeMeasureSpec(bounds.width, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(dp(density, PILL_HEIGHT_DP), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(dp(density, FloatingPillRules.MIN_PILL_MAX_DP), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(pillH, View.MeasureSpec.EXACTLY),
         )
-        val pillW = view.measuredWidth.coerceAtLeast(dp(density, PILL_MIN_WIDTH_DP))
-        val pillH = dp(density, PILL_HEIGHT_DP)
-        val side = loadSide(app)
-        val minY = bounds.safeTop + marginPx
-        val maxY = (bounds.safeBottom - pillH - marginPx).coerceAtLeast(minY)
-        val y = FloatingPillRules.yFromRatio(loadYRatio(app), minY, maxY)
-        val x = FloatingPillRules.snappedX(side, bounds.width, pillW, marginPx)
+        val pillW = view.measuredWidth.coerceIn(
+            dp(density, FloatingPillRules.MIN_PILL_MIN_DP),
+            dp(density, FloatingPillRules.MIN_PILL_MAX_DP),
+        )
+        val pos = computeMinimizedPosition(metrics, density, pillW, pillH)
+
+        val windowType = if (currentMode == OverlayMode.ACCESSIBILITY_STATUS_BAR) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            pillW,
             pillH,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            this.x = x
-            this.y = y
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            x = pos.first
+            y = pos.second
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                fitInsetsTypes = 0
+            } else {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             windowAnimations = 0
         }
+        peakRefreshRate = RefreshRateHelper.applyToWindow(host, wm, params)
 
         val added = runCatching { wm.addView(view, params) }.isSuccess
         if (!added) {
@@ -330,242 +492,162 @@ object FloatingCallPill {
 
         rootView = view
         layoutParams = params
-        applyElevation()
+        expanded = false
+        collapsingOut = false
+        morphSpring.snapTo(0f)
         registerWatchers(app)
-        if (animationsEnabled) {
-            view.alpha = 0f
-            view.scaleX = 0.88f
-            view.scaleY = 0.88f
-            view.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setDuration(EXPAND_DURATION_MS)
-                .setInterpolator(SPRING_EASE)
-                .start()
-        }
+        RefreshRateHelper.applyToView(view, peakRefreshRate)
+        applyAdaptiveColors()
+        applyGpuFrame(app)
+        syncTickerState()
     }
 
-    private fun swapToExpanded(app: Context) {
-        val wm = windowManager ?: return
-        val oldView = rootView ?: return
-        val oldParams = layoutParams ?: return
+    private fun expandToFivePartRow(app: Context, animate: Boolean = true) {
+        val host = hostContext ?: app
+        val wm = host.getSystemService(WindowManager::class.java) ?: return
+        windowManager = wm
         val ongoing = CallNotifications.shownOngoing(CallManager.all()) ?: return hide()
-        val (callId, call) = ongoing
+        val call = ongoing.second
 
-        snapAnimator?.cancel()
+        detachOnly()
+
         val density = app.resources.displayMetrics.density
-        val bounds = screenBounds(wm, app)
-        val marginPx = dp(density, CARD_MARGIN_DP)
-        val cardWidth = min(bounds.width - marginPx * 2, dp(density, CARD_MAX_WIDTH_DP))
-        val pillY = oldParams.y
-        val pillH = oldView.height.takeIf { it > 0 } ?: dp(density, PILL_HEIGHT_DP)
+        val metrics = displayMetricsInfo(wm, host)
+        val screenWidthDp = metrics.width / density
+        val rowSpec = FloatingPillRules.expandedRowLayout(screenWidthDp)
+        val root = buildExpandedRowView(app, rowSpec)
+        val windowType = if (currentMode == OverlayMode.ACCESSIBILITY_STATUS_BAR) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
 
-        val newView = buildExpandedView(app, cardWidth)
-        newView.measure(
-            View.MeasureSpec.makeMeasureSpec(cardWidth, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(bounds.height, View.MeasureSpec.AT_MOST),
-        )
-        val cardHeight = newView.measuredHeight
-        val minY = bounds.safeTop + dp(density, EDGE_MARGIN_DP)
-        val maxY = bounds.safeBottom - dp(density, EDGE_MARGIN_DP)
-        val cardX = FloatingPillRules.expandedCardX(bounds.width, cardWidth)
-        val cardY = FloatingPillRules.expandedCardY(pillY, pillH, cardHeight, minY, maxY)
-
-        val newParams = WindowManager.LayoutParams(
-            cardWidth,
+        val yTop = FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, EXPANDED_TOP_GAP_DP))
+        val params = WindowManager.LayoutParams(
+            metrics.width,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            windowType,
+            // Omitting FLAG_NOT_FOCUSABLE lets Back key / OnBackInvokedCallback collapse cleanly.
+            // Zero FLAG_BLUR_BEHIND to avoid full-screen blur bugs on OxygenOS 14.
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = cardX
-            y = cardY
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            x = 0
+            y = yTop
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                fitInsetsTypes = 0
+            } else {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             windowAnimations = 0
         }
+        peakRefreshRate = RefreshRateHelper.applyToWindow(host, wm, params)
 
-        val added = runCatching { wm.addView(newView, newParams) }.isSuccess
-        if (!added) return
-        runCatching { wm.removeViewImmediate(oldView) }.onFailure { runCatching { wm.removeView(oldView) } }
+        val added = runCatching { wm.addView(root, params) }.isSuccess
+        if (!added) {
+            hide()
+            return
+        }
 
-        // Clear collapsed references so bind only updates the expanded card.
-        collapsedSurface = null
-        collapsedGlass = null
-        collapsedBadge = null
-        collapsedBadgeGlyph = null
-        collapsedStatus = null
-        collapsedMute = null
-        collapsedRecDot = null
-
-        rootView = newView
-        layoutParams = newParams
+        rootView = root
+        layoutParams = params
         expanded = true
-        applyElevation()
-        bind(app, callId, call)
+        collapsingOut = false
+        registerWatchers(app)
+        registerBackCallback(root, app)
+        root.post { root.requestFocus() }
 
-        if (animationsEnabled) {
-            newView.alpha = 0f
-            newView.scaleX = 0.86f
-            newView.scaleY = 0.86f
-            newView.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setDuration(EXPAND_DURATION_MS)
-                .setInterpolator(SPRING_EASE)
-                .start()
-        }
-    }
+        bindCallState(app, call)
+        applyAdaptiveColors()
+        RefreshRateHelper.applyToView(root, peakRefreshRate)
 
-    private fun swapToCollapsed(app: Context) {
-        if (!expanded) return
-        val wm = windowManager ?: return
-        val oldView = rootView ?: return
-        val ongoing = CallNotifications.shownOngoing(CallManager.all()) ?: return hide()
-        val (callId, call) = ongoing
-
-        val finishSwap = {
-            if (rootView === oldView) {
-                val density = app.resources.displayMetrics.density
-                val bounds = screenBounds(wm, app)
-                val marginPx = dp(density, EDGE_MARGIN_DP)
-                val newView = buildCollapsedView(app)
-                newView.measure(
-                    View.MeasureSpec.makeMeasureSpec(bounds.width, View.MeasureSpec.AT_MOST),
-                    View.MeasureSpec.makeMeasureSpec(dp(density, PILL_HEIGHT_DP), View.MeasureSpec.EXACTLY),
-                )
-                val pillW = newView.measuredWidth.coerceAtLeast(dp(density, PILL_MIN_WIDTH_DP))
-                val pillH = dp(density, PILL_HEIGHT_DP)
-                val minY = bounds.safeTop + marginPx
-                val maxY = (bounds.safeBottom - pillH - marginPx).coerceAtLeast(minY)
-                val newParams = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    pillH,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.TRANSLUCENT,
-                ).apply {
-                    gravity = Gravity.TOP or Gravity.START
-                    x = FloatingPillRules.snappedX(loadSide(app), bounds.width, pillW, marginPx)
-                    y = FloatingPillRules.yFromRatio(loadYRatio(app), minY, maxY)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    }
-                    windowAnimations = 0
-                }
-                val added = runCatching { wm.addView(newView, newParams) }.isSuccess
-                if (added) {
-                    runCatching { wm.removeViewImmediate(oldView) }.onFailure { runCatching { wm.removeView(oldView) } }
-                    expandedSurface = null
-                    expandedGlass = null
-                    expandedDot = null
-                    expandedRecDot = null
-                    expandedTitle = null
-                    expandedTimer = null
-                    expandedCollapseBtn = null
-                    expandedDivider = null
-                    expandedGridRow1 = null
-                    expandedGridRow2 = null
-                    rootView = newView
-                    layoutParams = newParams
-                    expanded = false
-                    applyElevation()
-                    bind(app, callId, call)
-                    if (animationsEnabled) {
-                        newView.alpha = 0f
-                        newView.scaleX = 0.88f
-                        newView.scaleY = 0.88f
-                        newView.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                            .setDuration(COLLAPSE_DURATION_MS)
-                            .setInterpolator(SPRING_EASE)
-                            .start()
-                    }
-                }
-            }
-        }
-
-        if (animationsEnabled) {
-            oldView.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f)
-                .setDuration(COLLAPSE_DURATION_MS)
-                .setInterpolator(SPRING_EASE)
-                .withEndAction { finishSwap() }
-                .start()
+        if (animate && animationsEnabled) {
+            morphSpring.value = 0f
+            morphSpring.velocity = 0f
+            morphSpring.target = 1f
         } else {
-            finishSwap()
+            morphSpring.snapTo(1f)
+        }
+        applyGpuFrame(app)
+        syncTickerState()
+    }
+
+    private fun collapseToMinimized(app: Context) {
+        if (!expanded || collapsingOut) return
+        if (animationsEnabled) {
+            collapsingOut = true
+            morphSpring.target = 0f
+            syncTickerState()
+        } else {
+            finishCollapseToMinimized(app)
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun buildCollapsedView(app: Context): View {
-        val density = app.resources.displayMetrics.density
-        val padStart = dp(density, 9)
-        val padEnd = dp(density, 14)
+    private fun finishCollapseToMinimized(app: Context) {
+        val ongoing = CallNotifications.shownOngoing(CallManager.all()) ?: return hide()
+        detachOnly()
+        expanded = false
+        collapsingOut = false
+        attachMinimized(app, ongoing.second)
+    }
 
-        val surface = LinearLayout(app).apply {
+    /**
+     * Non-draggable minimized status bar pill: single-tap opens full call screen, long-press
+     * expands into the 5 separate floating components. Zero drag / reposition / edge-snap logic.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildMinimizedView(app: Context): View {
+        val density = app.resources.displayMetrics.density
+        val surface = MercurySurfaceView(app, minPillGlass, radiusPx = Float.POSITIVE_INFINITY).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+            setPaddingRelative(dp(density, MIN_BADGE_INSET_DP), 0, dp(density, MIN_END_PADDING_DP), 0)
+            isClickable = true
+            isFocusable = true
+        }
+
+        val inner = LinearLayout(app).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumWidth = dp(density, PILL_MIN_WIDTH_DP)
-            setPadding(padStart, 0, padEnd, 0)
-            outlineProvider = pillOutlineProvider()
-            clipToOutline = true
+            background = null
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
         }
-        val glass = LiquidGlassDrawable(density, Float.POSITIVE_INFINITY, effectsLevel, glassStyle)
-        surface.background = glass
 
-        val badgeSize = dp(density, 26)
-        val badge = FrameLayout(app).apply {
+        // Left: 20dp circular badge (contact photo if available, or themed circular One Dialer call icon).
+        val badgeSize = dp(density, FloatingPillRules.MIN_PILL_BADGE_DP)
+        val badge = CirclePhotoView(app, rimSurface = null, miniCallBadge = true).apply {
             layoutParams = LinearLayout.LayoutParams(badgeSize, badgeSize).apply {
-                marginEnd = dp(density, 8)
-            }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(LiquidGlassDrawable.ANSWER_GREEN)
+                marginEnd = dp(density, MIN_BADGE_GAP_DP)
             }
         }
-        val badgeGlyph = CallGlyphView(app, Glyph.PHONE, Color.WHITE).apply {
-            val iconPx = dp(density, 14)
-            layoutParams = FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER)
-        }
-        badge.addView(badgeGlyph)
-        surface.addView(badge)
+        inner.addView(badge)
 
-        val status = TextView(app).apply {
-            setTextColor(0xF2FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        // Right: live call timer (MM:SS, 12.5sp medium-bold, tabular numerals so digits never jitter).
+        val timer = TextView(app).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             fontFeatureSettings = "tnum"
             maxLines = 1
+            includeFontPadding = false
             ellipsize = TextUtils.TruncateAt.END
-            maxWidth = dp(density, PILL_MAX_WIDTH_DP - 60)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
-        surface.addView(status)
-
-        val muteGlyph = CallGlyphView(app, Glyph.MUTE, 0xFFFF8A80.toInt()).apply {
-            val size = dp(density, 14)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginStart = dp(density, 6)
-            }
-            visibility = View.GONE
-        }
-        surface.addView(muteGlyph)
-
-        val recDot = View(app).apply {
-            val size = dp(density, 7)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginStart = dp(density, 6)
-            }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(LiquidGlassDrawable.RECORD_RED)
-            }
-            visibility = View.GONE
-        }
-        surface.addView(recDot)
+        inner.addView(timer)
+        surface.addView(inner)
 
         surface.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -574,136 +656,283 @@ object FloatingCallPill {
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
             }
 
-            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-                when (action) {
-                    AccessibilityNodeInfo.ACTION_CLICK -> {
-                        openFullCallScreen(app)
-                        return true
-                    }
-                    AccessibilityNodeInfo.ACTION_LONG_CLICK -> {
-                        swapToExpanded(app)
-                        return true
-                    }
-                }
-                return super.performAccessibilityAction(host, action, args)
-            }
-        }
-
-        attachPillTouchListener(app, surface)
-
-        collapsedSurface = surface
-        collapsedGlass = glass
-        collapsedBadge = badge
-        collapsedBadgeGlyph = badgeGlyph
-        collapsedStatus = status
-        collapsedMute = muteGlyph
-        collapsedRecDot = recDot
-        return surface
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun attachPillTouchListener(app: Context, view: View) {
-        val touchSlop = ViewConfiguration.get(app).scaledTouchSlop
-        val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
-        val flingThreshold = dp(app.resources.displayMetrics.density, 520).toFloat()
-
-        var downRawX = 0f
-        var downRawY = 0f
-        var startX = 0
-        var startY = 0
-        var dragging = false
-        var longPressed = false
-        var velocityTracker: VelocityTracker? = null
-
-        val longPressRunnable = Runnable {
-            if (!dragging && rootView === view && !expanded) {
-                longPressed = true
-                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                swapToExpanded(app)
-            }
-        }
-
-        view.setOnTouchListener { v, event ->
-            val wm = windowManager ?: return@setOnTouchListener false
-            val params = layoutParams ?: return@setOnTouchListener false
-            val density = app.resources.displayMetrics.density
-            val marginPx = dp(density, EDGE_MARGIN_DP)
-
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    snapAnimator?.cancel()
-                    downRawX = event.rawX
-                    downRawY = event.rawY
-                    startX = params.x
-                    startY = params.y
-                    dragging = false
-                    longPressed = false
-                    velocityTracker?.recycle()
-                    velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
-                    main.removeCallbacks(longPressRunnable)
-                    main.postDelayed(longPressRunnable, longPressTimeout)
-                    if (animationsEnabled) {
-                        v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(100L).start()
-                    }
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean = when (action) {
+                AccessibilityNodeInfo.ACTION_CLICK -> {
+                    openFullCallScreen(app)
                     true
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    velocityTracker?.addMovement(event)
-                    val dx = event.rawX - downRawX
-                    val dy = event.rawY - downRawY
-                    if (!dragging && hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
-                        dragging = true
-                        main.removeCallbacks(longPressRunnable)
-                        if (animationsEnabled) {
-                            v.animate().scaleX(1.02f).scaleY(1.02f).setDuration(100L).start()
-                        }
-                    }
-                    if (dragging && !longPressed) {
-                        val bounds = screenBounds(wm, app)
-                        val minY = bounds.safeTop + marginPx
-                        val maxY = (bounds.safeBottom - v.height - marginPx).coerceAtLeast(minY)
-                        val minX = -dp(density, 12)
-                        val maxX = (bounds.width - v.width + dp(density, 12)).coerceAtLeast(minX)
-                        params.x = (startX + dx.roundToInt()).coerceIn(minX, maxX)
-                        params.y = FloatingPillRules.clampY(startY + dy.roundToInt(), minY, maxY)
-                        runCatching { wm.updateViewLayout(v, params) }
-                    }
+                AccessibilityNodeInfo.ACTION_LONG_CLICK -> {
+                    expandToFivePartRow(app)
+                    true
+                }
+                else -> super.performAccessibilityAction(host, action, args)
+            }
+        }
+
+        // Fixed tap / long-press handler only — NO drag, NO ACTION_MOVE repositioning, NO snap.
+        val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+        var longPressed = false
+        val longPressTask = Runnable {
+            if (rootView === surface && !expanded) {
+                longPressed = true
+                surface.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                expandToFivePartRow(app)
+            }
+        }
+        surface.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    longPressed = false
+                    minPressSpring.target = 0.93f
+                    main.removeCallbacks(longPressTask)
+                    main.postDelayed(longPressTask, longPressTimeout)
+                    syncTickerState()
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    main.removeCallbacks(longPressRunnable)
-                    if (animationsEnabled) {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(140L).setInterpolator(SPRING_EASE).start()
-                    }
-                    val vx = velocityTracker?.let {
-                        it.addMovement(event)
-                        it.computeCurrentVelocity(1000)
-                        it.xVelocity
-                    } ?: 0f
-                    velocityTracker?.recycle()
-                    velocityTracker = null
-
-                    if (longPressed) {
-                        true
-                    } else if (dragging) {
-                        snapPillToEdge(app, v, params, vx, flingThreshold)
-                        true
-                    } else {
-                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    main.removeCallbacks(longPressTask)
+                    minPressSpring.target = 1f
+                    syncTickerState()
+                    if (!longPressed) {
+                        surface.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         openFullCallScreen(app)
-                        true
                     }
+                    true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    main.removeCallbacks(longPressRunnable)
-                    if (animationsEnabled) {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(140L).setInterpolator(SPRING_EASE).start()
-                    }
-                    velocityTracker?.recycle()
-                    velocityTracker = null
-                    if (dragging && !longPressed) {
-                        snapPillToEdge(app, v, params, 0f, flingThreshold)
-                    }
+                    main.removeCallbacks(longPressTask)
+                    minPressSpring.target = 1f
+                    syncTickerState()
+                    true
+                }
+                else -> false
+            }
+        }
+
+        minPillSurface = surface
+        minBadgeView = badge
+        minTimerText = timer
+        return surface
+    }
+
+    /**
+     * Expanded 5 strictly separate floating components in one horizontal 4×1 row with open gaps
+     * and ZERO shared outer pill, tray, card, blur container, or background housing.
+     *
+     * Exact left-to-right order:
+     * 1. Circular Contact Photo (or One Dialer logo)
+     * 2. Smooth rimless Info Capsule (caller name + live timer/status)
+     * 3. Circular Mute button
+     * 4. Circular Speaker button
+     5. Circular semi-transparent light-red mercury End Call button
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildExpandedRowView(app: Context, spec: FloatingPillRules.ExpandedRowLayout): View {
+        val density = app.resources.displayMetrics.density
+        val marginPx = dp(density, spec.marginDp)
+        val gapPx = dp(density, spec.gapDp)
+        val buttonPx = dp(density, spec.buttonSizeDp)
+        val capsuleWidthPx = dp(density, spec.capsuleWidthDp)
+        val glyphPx = (buttonPx * 0.50f).roundToInt()
+
+        // 100% transparent root container — ZERO fill, ZERO border, ZERO elevation, ZERO housing.
+        val root = object : FrameLayout(app) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                    collapseToMinimized(app)
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }.apply {
+            background = null
+            elevation = 0f
+            outlineProvider = null
+            clipChildren = false
+            clipToPadding = false
+            isFocusableInTouchMode = true
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                    collapseToMinimized(app)
+                    true
+                } else {
+                    false
+                }
+            }
+            setOnClickListener { collapseToMinimized(app) }
+        }
+
+        // Transparent horizontal row with explicit open gaps separating the 5 independent components.
+        val row = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = null
+            elevation = 0f
+            outlineProvider = null
+            clipChildren = false
+            clipToPadding = false
+            setPadding(marginPx, dp(density, 2f), marginPx, dp(density, 4f))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL or Gravity.TOP,
+            )
+        }
+
+        // 1. Standalone circular Contact Photo (or One Dialer app logo).
+        val photo = CirclePhotoView(app, photoRimGlass).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonPx, buttonPx).apply {
+                marginEnd = gapPx
+            }
+            elevation = 0f
+            isClickable = true
+            isFocusable = true
+            contentDescription = AppLanguage.localized(app).getString(R.string.pill_a11y_open)
+            bindPressSpring(this, photoPressSpring) { openFullCallScreen(app) }
+        }
+        row.addView(photo)
+
+        // 2. Standalone smooth rimless Info Capsule (caller name + live call timer/status).
+        val info = MercurySurfaceView(app, infoGlass, radiusPx = Float.POSITIVE_INFINITY).apply {
+            layoutParams = LinearLayout.LayoutParams(capsuleWidthPx, buttonPx).apply {
+                marginEnd = gapPx
+            }
+            elevation = 0f
+            setPadding(dp(density, 14f), dp(density, 4f), dp(density, 14f), dp(density, 4f))
+            isClickable = true
+            isFocusable = true
+            bindPressSpring(this, infoPressSpring) { openFullCallScreen(app) }
+        }
+        val infoCol = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = null
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        val nameText = TextView(app).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            maxLines = 1
+            includeFontPadding = false
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val statusText = TextView(app).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            fontFeatureSettings = "tnum"
+            maxLines = 1
+            includeFontPadding = false
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        infoCol.addView(nameText)
+        infoCol.addView(statusText)
+        info.addView(infoCol)
+        row.addView(info)
+
+        // 3. Standalone circular Mute button.
+        val mute = MercurySurfaceView(app, muteGlass, radiusPx = Float.POSITIVE_INFINITY).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonPx, buttonPx).apply {
+                marginEnd = gapPx
+            }
+            elevation = 0f
+            isClickable = true
+            isFocusable = true
+        }
+        val muteIcon = CallGlyphView(app, Glyph.MUTE, Color.WHITE).apply {
+            layoutParams = FrameLayout.LayoutParams(glyphPx, glyphPx, Gravity.CENTER)
+        }
+        mute.addView(muteIcon)
+        bindPressSpring(mute, mutePressSpring) {
+            CallManager.service?.let { svc ->
+                @Suppress("DEPRECATION")
+                val currentlyMuted = svc.callAudioState?.isMuted == true
+                svc.setMuted(!currentlyMuted)
+            }
+        }
+        row.addView(mute)
+
+        // 4. Standalone circular Speaker button.
+        val speaker = MercurySurfaceView(app, speakerGlass, radiusPx = Float.POSITIVE_INFINITY).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonPx, buttonPx).apply {
+                marginEnd = gapPx
+            }
+            elevation = 0f
+            isClickable = true
+            isFocusable = true
+        }
+        val speakerIcon = CallGlyphView(app, Glyph.SPEAKER, Color.WHITE).apply {
+            layoutParams = FrameLayout.LayoutParams(glyphPx, glyphPx, Gravity.CENTER)
+        }
+        speaker.addView(speakerIcon)
+        bindPressSpring(speaker, speakerPressSpring) {
+            CallManager.service?.let { svc ->
+                @Suppress("DEPRECATION")
+                val currentlySpeaker = svc.callAudioState?.route == CallAudioState.ROUTE_SPEAKER
+                svc.setAudioRoute(
+                    if (currentlySpeaker) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER,
+                )
+            }
+        }
+        row.addView(speaker)
+
+        // 5. Standalone circular End Call button in semi-transparent light-red mercury liquid glass.
+        val end = MercurySurfaceView(app, endGlass, radiusPx = Float.POSITIVE_INFINITY).apply {
+            layoutParams = LinearLayout.LayoutParams(buttonPx, buttonPx)
+            elevation = 0f
+            isClickable = true
+            isFocusable = true
+            contentDescription = AppLanguage.localized(app).getString(R.string.hang_up)
+        }
+        val endIcon = CallGlyphView(app, Glyph.END_CALL, 0xF8FFFFFF.toInt()).apply {
+            layoutParams = FrameLayout.LayoutParams(glyphPx, glyphPx, Gravity.CENTER)
+        }
+        end.addView(endIcon)
+        bindPressSpring(end, endPressSpring) {
+            val target = activeCallId?.let(CallManager::get)
+                ?: CallNotifications.shownOngoing(CallManager.all())?.second
+            target?.disconnect()
+            hide()
+        }
+        row.addView(end)
+
+        root.addView(row)
+
+        expandedRow = row
+        photoView = photo
+        infoView = info
+        infoNameText = nameText
+        infoStatusText = statusText
+        muteView = mute
+        muteGlyph = muteIcon
+        speakerView = speaker
+        speakerGlyph = speakerIcon
+        endView = end
+        endGlyph = endIcon
+        return root
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindPressSpring(view: View, spring: SpringState, onTap: () -> Unit) {
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    spring.target = 0.89f
+                    syncTickerState()
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    spring.target = 1f
+                    syncTickerState()
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onTap()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    spring.target = 1f
+                    syncTickerState()
                     true
                 }
                 else -> false
@@ -711,603 +940,377 @@ object FloatingCallPill {
         }
     }
 
-    private fun snapPillToEdge(
-        app: Context,
-        view: View,
-        params: WindowManager.LayoutParams,
-        velocityX: Float,
-        flingThreshold: Float,
-    ) {
-        val wm = windowManager ?: return
-        val density = app.resources.displayMetrics.density
-        val marginPx = dp(density, EDGE_MARGIN_DP)
-        val bounds = screenBounds(wm, app)
-        val viewW = view.width.takeIf { it > 0 } ?: dp(density, PILL_MIN_WIDTH_DP)
-        val viewH = view.height.takeIf { it > 0 } ?: dp(density, PILL_HEIGHT_DP)
-        val minY = bounds.safeTop + marginPx
-        val maxY = (bounds.safeBottom - viewH - marginPx).coerceAtLeast(minY)
-        val centerX = params.x + viewW / 2f
-        val targetSide = FloatingPillRules.snapSide(centerX, bounds.width, velocityX, flingThreshold)
-        val targetX = FloatingPillRules.snappedX(targetSide, bounds.width, viewW, marginPx)
-        val targetY = FloatingPillRules.clampY(params.y, minY, maxY)
-        savePosition(app, targetSide, FloatingPillRules.ratioFromY(targetY, minY, maxY))
-
-        params.y = targetY
-        if (!animationsEnabled || params.x == targetX) {
-            params.x = targetX
-            runCatching { wm.updateViewLayout(view, params) }
-            return
-        }
-        snapAnimator?.cancel()
-        snapAnimator = ValueAnimator.ofInt(params.x, targetX).apply {
-            duration = SNAP_DURATION_MS
-            interpolator = SPRING_EASE
-            addUpdateListener { anim ->
-                if (rootView !== view) {
-                    cancel()
-                    return@addUpdateListener
-                }
-                params.x = anim.animatedValue as Int
-                runCatching { wm.updateViewLayout(view, params) }
-            }
-            start()
-        }
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun buildExpandedView(app: Context, cardWidth: Int): View {
-        val density = app.resources.displayMetrics.density
-        val padH = dp(density, 14)
-        val padV = dp(density, 12)
-
-        val surface = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padH, padV, padH, padV)
-            outlineProvider = cardOutlineProvider(CARD_RADIUS_DP * density)
-            clipToOutline = true
-            setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-                    swapToCollapsed(app)
-                    true
-                } else {
-                    false
-                }
-            }
-        }
-        val glass = LiquidGlassDrawable(density, CARD_RADIUS_DP, effectsLevel, glassStyle)
-        surface.background = glass
-
-        // Header row: status dot, caller name, live timer, collapse chevron.
-        val header = LinearLayout(app).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(density, 36)
-            setPadding(dp(density, 2), 0, 0, dp(density, 10))
-            setOnClickListener { openFullCallScreen(app) }
-        }
-        val dotSize = dp(density, 8)
-        val dot = View(app).apply {
-            layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
-                marginEnd = dp(density, 8)
-            }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(LiquidGlassDrawable.ANSWER_GREEN)
-            }
-        }
-        header.addView(dot)
-
-        val title = TextView(app).apply {
-            setTextColor(0xF2FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(density, 8)
-            }
-        }
-        header.addView(title)
-
-        val recDot = View(app).apply {
-            val size = dp(density, 7)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginEnd = dp(density, 6)
-            }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(LiquidGlassDrawable.RECORD_RED)
-            }
-            visibility = View.GONE
-        }
-        header.addView(recDot)
-
-        val timer = TextView(app).apply {
-            setTextColor(0xB8FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            fontFeatureSettings = "tnum"
-            maxLines = 1
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = dp(density, 6) }
-        }
-        header.addView(timer)
-
-        val collapseSize = dp(density, 30)
-        val collapseBtn = FrameLayout(app).apply {
-            layoutParams = LinearLayout.LayoutParams(collapseSize, collapseSize)
-            background = LiquidGlassDrawable(density, Float.POSITIVE_INFINITY, effectsLevel, glassStyle)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { swapToCollapsed(app) }
-            addView(
-                CallGlyphView(app, Glyph.COLLAPSE, 0xE6FFFFFF.toInt()).apply {
-                    val iconPx = dp(density, 16)
-                    layoutParams = FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER)
-                },
-            )
-        }
-        header.addView(collapseBtn)
-        surface.addView(header)
-
-        val divider = View(app).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1.coerceAtLeast(dp(density, 1) / 2))
-            setBackgroundColor(0x22FFFFFF)
-        }
-        surface.addView(divider)
-
-        val row1 = LinearLayout(app).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(cardWidth - padH * 2, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(density, 12)
-            }
-        }
-        val row2 = LinearLayout(app).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(cardWidth - padH * 2, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(density, 10)
-            }
-        }
-        surface.addView(row1)
-        surface.addView(row2)
-
-        expandedSurface = surface
-        expandedGlass = glass
-        expandedDot = dot
-        expandedRecDot = recDot
-        expandedTitle = title
-        expandedTimer = timer
-        expandedCollapseBtn = collapseBtn
-        expandedDivider = divider
-        expandedGridRow1 = row1
-        expandedGridRow2 = row2
-        return surface
-    }
-
-    private fun bind(app: Context, callId: String, call: Call) {
+    private fun bindCallState(app: Context, call: Call) {
         val localized = AppLanguage.localized(app)
         val res = localized.resources
         val state = CallManager.stateOf(call)
         val details = call.details
         val audio = CallManager.service?.let {
-            @Suppress("DEPRECATION") // CallAudioState still reports the route on API 34+
+            @Suppress("DEPRECATION")
             it.callAudioState
         }
         val muted = audio?.isMuted == true
         val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
         val onSpeaker = route == CallAudioState.ROUTE_SPEAKER
         val holding = state == Call.STATE_HOLDING
-        val canHold = details.can(Call.Details.CAPABILITY_HOLD)
-        val canMerge = CallManager.all().size > 1 &&
-            (call.conferenceableCalls.isNotEmpty() || details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE))
-        val recorder = RecorderCompanion.snapshot()
-        val recorderInstalled = recorder != null
-        val recording = recorder?.get("recording") == true
-        val recorderReady = recorder?.get("ready") == true
+        val recording = RecorderCompanion.snapshot()?.get("recording") == true
 
         val caller = (if (details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) res.getString(R.string.conference_call) else null)
             ?: NetworkNames.caller(app, details)
             ?: res.getString(R.string.unknown)
 
-        val statusColor = if (holding) LiquidGlassDrawable.HOLD_AMBER else LiquidGlassDrawable.ANSWER_GREEN
-        val connectTime = details.connectTimeMillis
-        val elapsed = if (state == Call.STATE_ACTIVE && connectTime > 0L) {
-            (System.currentTimeMillis() - connectTime).coerceAtLeast(0L)
-        } else {
-            0L
+        val badgeColor = when {
+            recording -> 0xFFFF4D45.toInt()
+            holding -> 0xFFF08222.toInt()
+            else -> 0xFF00BD13.toInt()
+        }
+        val cachedPhoto = activeNumber?.let { photoCache[it] }
+        minBadgeView?.setBadgeColor(badgeColor)
+        minBadgeView?.setPhoto(cachedPhoto)
+
+        infoNameText?.text = caller
+        updateTimerText(app, call, force = true)
+
+        muteActiveSpring.target = if (muted) 1f else 0f
+        speakerActiveSpring.target = if (route != CallAudioState.ROUTE_EARPIECE) 1f else 0f
+        if (!animationsEnabled) {
+            muteActiveSpring.snapTo(muteActiveSpring.target)
+            speakerActiveSpring.snapTo(speakerActiveSpring.target)
         }
 
-        if (!expanded) {
-            collapsedGlass?.updateStyle(effectsLevel, glassStyle)
-            (collapsedBadge?.background as? GradientDrawable)?.setColor(statusColor)
-            collapsedBadgeGlyph?.update(if (holding) Glyph.HOLD else Glyph.PHONE, Color.WHITE)
-            collapsedMute?.visibility = if (muted) View.VISIBLE else View.GONE
-            collapsedRecDot?.visibility = if (recording) View.VISIBLE else View.GONE
-            updateTimerText(app, elapsed, state)
-            updatePulse(recording)
-        } else {
-            expandedGlass?.updateStyle(effectsLevel, glassStyle)
-            (expandedDot?.background as? GradientDrawable)?.setColor(statusColor)
-            expandedTitle?.text = caller
-            expandedRecDot?.visibility = if (recording) View.VISIBLE else View.GONE
-            expandedCollapseBtn?.contentDescription = res.getString(R.string.pill_collapse)
-            updateTimerText(app, elapsed, state)
-            updatePulse(recording)
-
-            val row1 = expandedGridRow1
-            val row2 = expandedGridRow2
-            if (row1 != null && row2 != null) {
-                populateGrid(
-                    app = app,
-                    res = res,
-                    row1 = row1,
-                    row2 = row2,
-                    callId = callId,
-                    call = call,
-                    state = state,
-                    muted = muted,
-                    route = route,
-                    onSpeaker = onSpeaker,
-                    holding = holding,
-                    canHold = canHold,
-                    canMerge = canMerge,
-                    recorderInstalled = recorderInstalled,
-                    recording = recording,
-                    recorderReady = recorderReady,
-                )
-            }
-        }
-
-        main.removeCallbacks(timerTick)
-        if (state == Call.STATE_ACTIVE && connectTime > 0L) {
-            main.postDelayed(timerTick, FloatingPillRules.nextTickDelayMs(elapsed))
-        }
-    }
-
-    private fun populateGrid(
-        app: Context,
-        res: android.content.res.Resources,
-        row1: LinearLayout,
-        row2: LinearLayout,
-        callId: String,
-        call: Call,
-        state: Int,
-        muted: Boolean,
-        route: Int,
-        onSpeaker: Boolean,
-        holding: Boolean,
-        canHold: Boolean,
-        canMerge: Boolean,
-        recorderInstalled: Boolean,
-        recording: Boolean,
-        recorderReady: Boolean,
-    ) {
-        row1.removeAllViews()
-        row2.removeAllViews()
+        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        muteGlyph?.update(Glyph.MUTE, if (muted) 0xEB10141A.toInt() else p.iconColor)
+        muteView?.contentDescription = res.getString(if (muted) R.string.pill_unmute else R.string.pill_mute)
 
         val routeGlyph = when (route) {
             CallAudioState.ROUTE_BLUETOOTH -> Glyph.BLUETOOTH
             CallAudioState.ROUTE_WIRED_HEADSET -> Glyph.HEADSET
             else -> Glyph.SPEAKER
         }
-        val canRecord = recording || (recorderReady && state == Call.STATE_ACTIVE && !recordingBusy)
+        speakerGlyph?.update(routeGlyph, if (route != CallAudioState.ROUTE_EARPIECE) 0xEB10141A.toInt() else p.iconColor)
+        speakerView?.contentDescription = res.getString(if (onSpeaker) R.string.speaker_off else R.string.speaker)
 
-        // Row 1: Mute, Speaker, Keypad, Hold/Resume
-        row1.addView(
-            actionCell(
-                app = app,
-                glyph = Glyph.MUTE,
-                label = res.getString(R.string.pill_mute),
-                contentDescription = res.getString(if (muted) R.string.pill_unmute else R.string.pill_mute),
-                active = muted,
-                enabled = true,
-                onClick = { CallManager.service?.setMuted(!muted) },
-            ),
-        )
-        row1.addView(
-            actionCell(
-                app = app,
-                glyph = routeGlyph,
-                label = res.getString(R.string.speaker),
-                contentDescription = res.getString(if (onSpeaker) R.string.speaker_off else R.string.speaker),
-                active = route != CallAudioState.ROUTE_EARPIECE,
-                enabled = true,
-                onClick = {
-                    CallManager.service?.let { svc ->
-                        @Suppress("DEPRECATION")
-                        val currentlySpeaker = svc.callAudioState?.route == CallAudioState.ROUTE_SPEAKER
-                        svc.setAudioRoute(
-                            if (currentlySpeaker) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER,
-                        )
-                    }
-                },
-            ),
-        )
-        row1.addView(
-            actionCell(
-                app = app,
-                glyph = Glyph.KEYPAD,
-                label = res.getString(R.string.pill_keypad),
-                contentDescription = res.getString(R.string.pill_keypad),
-                active = false,
-                enabled = true,
-                onClick = { openFullCallScreen(app, showDialpad = true) },
-            ),
-        )
-        row1.addView(
-            actionCell(
-                app = app,
-                glyph = Glyph.HOLD,
-                label = res.getString(if (holding) R.string.pill_resume else R.string.pill_hold),
-                contentDescription = res.getString(if (holding) R.string.pill_resume else R.string.pill_hold),
-                active = holding,
-                enabled = canHold || holding,
-                onClick = {
-                    val target = CallManager.get(callId) ?: call
-                    if (holding) target.unhold() else target.hold()
-                },
-            ),
-        )
-
-        // Row 2: [Record if One Recorder installed], Add call/Merge, Open, [Minimize if no recorder], End
-        if (recorderInstalled) {
-            row2.addView(
-                actionCell(
-                    app = app,
-                    glyph = Glyph.RECORD,
-                    label = res.getString(if (recording) R.string.pill_stop_recording else R.string.pill_record),
-                    contentDescription = res.getString(if (recording) R.string.pill_stop_recording else R.string.pill_record),
-                    active = recording,
-                    activeTint = LiquidGlassDrawable.RECORD_RED,
-                    enabled = canRecord,
-                    onClick = {
-                        if (recordingBusy) return@actionCell
-                        recordingBusy = true
-                        update(app)
-                        RecorderCompanion.toggleAsync(app) {
-                            recordingBusy = false
-                            update(app)
-                        }
-                    },
-                ),
-            )
-        }
-        row2.addView(
-            if (canMerge) {
-                actionCell(
-                    app = app,
-                    glyph = Glyph.MERGE,
-                    label = res.getString(R.string.pill_merge),
-                    contentDescription = res.getString(R.string.pill_merge),
-                    active = false,
-                    enabled = true,
-                    onClick = {
-                        val target = CallManager.get(callId) ?: call
-                        target.conferenceableCalls.firstOrNull()?.let(target::conference)
-                            ?: target.mergeConference()
-                    },
-                )
-            } else {
-                actionCell(
-                    app = app,
-                    glyph = Glyph.ADD_CALL,
-                    label = res.getString(R.string.pill_add_call),
-                    contentDescription = res.getString(R.string.pill_add_call),
-                    active = false,
-                    enabled = true,
-                    onClick = {
-                        openDialer(app)
-                        swapToCollapsed(app)
-                    },
-                )
-            },
-        )
-        row2.addView(
-            actionCell(
-                app = app,
-                glyph = Glyph.OPEN,
-                label = res.getString(R.string.pill_open),
-                contentDescription = res.getString(R.string.pill_open),
-                active = false,
-                enabled = true,
-                onClick = { openFullCallScreen(app) },
-            ),
-        )
-        if (!recorderInstalled) {
-            row2.addView(
-                actionCell(
-                    app = app,
-                    glyph = Glyph.COLLAPSE,
-                    label = res.getString(R.string.pill_collapse),
-                    contentDescription = res.getString(R.string.pill_collapse),
-                    active = false,
-                    enabled = true,
-                    onClick = { swapToCollapsed(app) },
-                ),
-            )
-        }
-        row2.addView(
-            actionCell(
-                app = app,
-                glyph = Glyph.END_CALL,
-                label = res.getString(R.string.pill_end),
-                contentDescription = res.getString(R.string.hang_up),
-                active = true,
-                activeTint = LiquidGlassDrawable.END_RED,
-                enabled = true,
-                onClick = {
-                    val target = CallManager.get(callId) ?: call
-                    target.disconnect()
-                    hide()
-                },
-            ),
-        )
+        // Photo fallback uses One Dialer logo when no contact photo exists.
+        photoView?.setPhoto(cachedPhoto)
+        infoView?.contentDescription = "$caller, ${infoStatusText?.text ?: ""}"
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun actionCell(
-        app: Context,
-        glyph: Glyph,
-        label: String,
-        contentDescription: String,
-        active: Boolean,
-        enabled: Boolean,
-        activeTint: Int? = null,
-        onClick: () -> Unit,
-    ): View {
-        val density = app.resources.displayMetrics.density
-        val cell = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            isEnabled = enabled
-            isClickable = enabled
-            isFocusable = enabled
-            this.contentDescription = contentDescription
-            alpha = if (enabled) 1f else 0.42f
+    private fun updateTimerText(app: Context, call: Call, force: Boolean = false) {
+        val state = CallManager.stateOf(call)
+        val connectTime = call.details.connectTimeMillis
+        val elapsedMs = if (state == Call.STATE_ACTIVE && connectTime > 0L) {
+            (System.currentTimeMillis() - connectTime).coerceAtLeast(0L)
+        } else {
+            0L
         }
-        val circleSize = dp(density, 46)
-        val tint = when {
-            activeTint != null && active -> activeTint
-            active -> LiquidGlassDrawable.LIT_WHITE
-            else -> null
-        }
-        val iconColor = when {
-            activeTint != null && active -> Color.WHITE
-            active -> LiquidGlassDrawable.LIT_GLYPH
-            else -> Color.WHITE
-        }
-        val circle = FrameLayout(app).apply {
-            layoutParams = LinearLayout.LayoutParams(circleSize, circleSize)
-            background = LiquidGlassDrawable(density, Float.POSITIVE_INFINITY, effectsLevel, glassStyle, tintColor = tint)
-            if (effectsLevel == "full" && active && activeTint != null) {
-                elevation = 4f * density
-            }
-            addView(
-                CallGlyphView(app, glyph, iconColor).apply {
-                    val iconPx = dp(density, 22)
-                    layoutParams = FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER)
-                },
-            )
-        }
-        cell.addView(circle)
+        val second = elapsedMs / 1000L
+        if (!force && state == Call.STATE_ACTIVE && second == lastDisplayedSecond) return
+        lastDisplayedSecond = second
 
-        val text = TextView(app).apply {
-            text = label
-            setTextColor(if (enabled) 0xCCFFFFFF.toInt() else 0x80FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(density, 5)
-                marginStart = dp(density, 2)
-                marginEnd = dp(density, 2)
-            }
-        }
-        cell.addView(text)
-
-        if (enabled) {
-            cell.setOnTouchListener { _, event ->
-                if (animationsEnabled) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> circle.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90L).start()
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                            circle.animate().scaleX(1f).scaleY(1f).setDuration(150L).setInterpolator(SPRING_EASE).start()
-                    }
-                }
-                false
-            }
-            cell.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                onClick()
-            }
-        }
-        return cell
-    }
-
-    private fun updateTimerText(app: Context, elapsedMillis: Long, state: Int) {
         val res = AppLanguage.localized(app).resources
-        val text = when (state) {
+        val formatted = FloatingPillRules.formatCallTimer(elapsedMs)
+        val minText = when (state) {
+            Call.STATE_ACTIVE -> formatted
             Call.STATE_HOLDING -> res.getString(R.string.on_hold)
-            Call.STATE_ACTIVE -> FloatingPillRules.formatCallTimer(elapsedMillis)
             else -> res.getString(R.string.island_calling)
         }
-        collapsedStatus?.text = text
-        expandedTimer?.text = text
-        collapsedSurface?.contentDescription = if (state == Call.STATE_ACTIVE) {
-            res.getString(R.string.pill_a11y_open_timed, text)
+        if (minTimerText?.text?.toString() != minText) {
+            minTimerText?.text = minText
+            if (!expanded && minText.length != lastMinTextLen && lastMinTextLen >= 0) {
+                resizeMinimizedPill(app)
+            }
+            lastMinTextLen = minText.length
+        }
+        minPillSurface?.contentDescription = if (state == Call.STATE_ACTIVE) {
+            res.getString(R.string.pill_a11y_open_timed, formatted)
         } else {
             res.getString(R.string.pill_a11y_open)
         }
-    }
 
-    private fun updatePulse(recording: Boolean) {
-        val target = if (expanded) expandedRecDot else collapsedRecDot
-        if (!recording || !animationsEnabled || target == null) {
-            pulseAnimator?.cancel()
-            pulseAnimator = null
-            pulseTarget?.alpha = 1f
-            pulseTarget = null
-            target?.alpha = 1f
-            return
+        val expandedLine = when (state) {
+            Call.STATE_ACTIVE -> "$formatted • ${res.getString(R.string.pill_active)}"
+            Call.STATE_HOLDING -> res.getString(R.string.on_hold)
+            else -> res.getString(R.string.island_calling)
         }
-        if (pulseTarget === target && pulseAnimator?.isRunning == true) return
-        pulseAnimator?.cancel()
-        pulseTarget?.alpha = 1f
-        pulseTarget = target
-        pulseAnimator = ValueAnimator.ofFloat(1f, 0.35f).apply {
-            duration = 750L
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { anim -> target.alpha = anim.animatedValue as Float }
-            start()
+        if (infoStatusText?.text?.toString() != expandedLine) {
+            infoStatusText?.text = expandedLine
         }
     }
 
-    private fun applyElevation() {
+    private fun applyAdaptiveColors() {
+        val app = appContext ?: return
+        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        minTimerText?.setTextColor(p.textPrimary)
+        infoNameText?.setTextColor(p.textPrimary)
+        infoStatusText?.setTextColor(p.textSecondary)
+        val muted = muteActiveSpring.target > 0.5f
+        val routeActive = speakerActiveSpring.target > 0.5f
+        muteGlyph?.update(Glyph.MUTE, if (muted) 0xEB10141A.toInt() else p.iconColor)
+        speakerGlyph?.update(speakerGlyph?.glyph ?: Glyph.SPEAKER, if (routeActive) 0xEB10141A.toInt() else p.iconColor)
+        endGlyph?.update(Glyph.END_CALL, 0xF8FFFFFF.toInt())
+    }
+
+    private fun applyGpuFrame(app: Context) {
+        val p = palette ?: MercuryPalette.fromEnvironment(app, wallpaperColors, currentPhotoPalette)
+        val weight = FloatingPillRules.shaderEffectsWeight(effectsLevel)
+
+        // Check timer update once per second without per-frame layout churn.
+        CallNotifications.shownOngoing(CallManager.all())?.second?.let { updateTimerText(app, it) }
+
+        if (!expanded) {
+            val s = minPressSpring.value
+            minPillSurface?.let {
+                it.scaleX = s
+                it.scaleY = s
+                it.updateShaderState(shaderTimeSec, p, weight, activeMix = 0f)
+            }
+        } else {
+            val m = morphSpring.value.coerceIn(0f, 1.15f)
+            val mClamped = m.coerceIn(0f, 1f)
+            val baseScale = 0.86f + 0.14f * m
+            val slideY = (1f - m) * -14f * app.resources.displayMetrics.density
+
+            // Strictly GPU-composited transforms (translationY, scaleX, scaleY, alpha) on each of the 5 pieces.
+            applyComponentTransform(photoView, baseScale * photoPressSpring.value, slideY, mClamped)
+            applyComponentTransform(infoView, baseScale * infoPressSpring.value, slideY, mClamped)
+            applyComponentTransform(muteView, baseScale * mutePressSpring.value, slideY, mClamped)
+            applyComponentTransform(speakerView, baseScale * speakerPressSpring.value, slideY, mClamped)
+            applyComponentTransform(endView, baseScale * endPressSpring.value, slideY, mClamped)
+
+            photoView?.updateShaderState(shaderTimeSec, p, weight)
+            infoView?.updateShaderState(shaderTimeSec, p, weight, activeMix = 0f)
+            muteView?.updateShaderState(shaderTimeSec, p, weight, activeMix = muteActiveSpring.value)
+            speakerView?.updateShaderState(shaderTimeSec, p, weight, activeMix = speakerActiveSpring.value)
+            endView?.updateShaderState(shaderTimeSec, p, weight, activeMix = 0f)
+        }
+    }
+
+    private fun applyComponentTransform(view: View?, scale: Float, translationY: Float, alpha: Float) {
+        view ?: return
+        view.scaleX = scale
+        view.scaleY = scale
+        view.translationY = translationY
+        view.alpha = alpha
+    }
+
+    private fun invalidateGlassViews() {
+        minPillSurface?.invalidate()
+        photoView?.invalidate()
+        infoView?.invalidate()
+        muteView?.invalidate()
+        speakerView?.invalidate()
+        endView?.invalidate()
+    }
+
+    private fun syncTickerState() {
+        val app = appContext ?: return stopTicker()
+        val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        val morphing = collapsingOut ||
+            morphSpring.velocity != 0f || morphSpring.value != morphSpring.target ||
+            minPressSpring.value != minPressSpring.target ||
+            photoPressSpring.value != photoPressSpring.target ||
+            infoPressSpring.value != infoPressSpring.target ||
+            mutePressSpring.value != mutePressSpring.target ||
+            speakerPressSpring.value != speakerPressSpring.target ||
+            endPressSpring.value != endPressSpring.target ||
+            muteActiveSpring.value != muteActiveSpring.target ||
+            speakerActiveSpring.value != speakerActiveSpring.target
+
+        val shouldRun = FloatingPillRules.shouldRunFluidTicker(
+            attached = rootView != null,
+            interactive = interactive,
+            powerSaveMode = powerSaveMode,
+            effectsLevel = effectsLevel,
+            animationsEnabled = animationsEnabled,
+            morphing = morphing,
+        )
+        if (shouldRun && !tickerRunning) {
+            tickerRunning = true
+            lastFrameNanos = 0L
+            rootView?.let { RefreshRateHelper.applyToView(it, peakRefreshRate) }
+            choreographer.postFrameCallback(frameCallback)
+        } else if (!shouldRun && tickerRunning) {
+            stopTicker()
+            rootView?.let { RefreshRateHelper.applyToView(it, 0f) }
+        }
+    }
+
+    private fun stopTicker() {
+        if (tickerRunning) {
+            choreographer.removeFrameCallback(frameCallback)
+            tickerRunning = false
+        }
+        lastFrameNanos = 0L
+    }
+
+    private fun resizeMinimizedPill(app: Context) {
+        val wm = windowManager ?: return
+        val view = minPillSurface ?: return
+        val params = layoutParams ?: return
+        if (expanded) return
+        val host = hostContext ?: app
+        val density = app.resources.displayMetrics.density
+        val metrics = displayMetricsInfo(wm, host)
+        val pillH = dp(density, FloatingPillRules.MIN_PILL_HEIGHT_DP)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(dp(density, FloatingPillRules.MIN_PILL_MAX_DP), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(pillH, View.MeasureSpec.EXACTLY),
+        )
+        val pillW = view.measuredWidth.coerceIn(
+            dp(density, FloatingPillRules.MIN_PILL_MIN_DP),
+            dp(density, FloatingPillRules.MIN_PILL_MAX_DP),
+        )
+        val pos = computeMinimizedPosition(metrics, density, pillW, pillH)
+        if (params.width != pillW || params.height != pillH || params.x != pos.first || params.y != pos.second) {
+            params.width = pillW
+            params.height = pillH
+            params.x = pos.first
+            params.y = pos.second
+            runCatching { wm.updateViewLayout(view, params) }
+        }
+    }
+
+    private fun repositionCurrent(app: Context) {
+        val wm = windowManager ?: return
         val view = rootView ?: return
-        val density = view.resources.displayMetrics.density
-        view.elevation = when (effectsLevel) {
-            "full" -> dp(density, if (expanded) 14 else 8).toFloat()
-            "reduced" -> dp(density, if (expanded) 6 else 3).toFloat()
-            else -> 0f
+        val params = layoutParams ?: return
+        val host = hostContext ?: app
+        val density = app.resources.displayMetrics.density
+        val metrics = displayMetricsInfo(wm, host)
+        if (!expanded) {
+            val pillW = params.width.coerceAtLeast(dp(density, FloatingPillRules.MIN_PILL_MIN_DP))
+            val pillH = dp(density, FloatingPillRules.MIN_PILL_HEIGHT_DP)
+            val pos = computeMinimizedPosition(metrics, density, pillW, pillH)
+            if (params.x != pos.first || params.y != pos.second || params.height != pillH) {
+                params.x = pos.first
+                params.y = pos.second
+                params.height = pillH
+                runCatching { wm.updateViewLayout(view, params) }
+            }
+        } else {
+            val yTop = FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, EXPANDED_TOP_GAP_DP))
+            if (params.width != metrics.width || params.y != yTop) {
+                params.width = metrics.width
+                params.y = yTop
+                runCatching { wm.updateViewLayout(view, params) }
+            }
         }
     }
 
-    private fun openFullCallScreen(app: Context, showDialpad: Boolean = false) {
-        runCatching { InCallActivity.start(app, showDialpad = showDialpad) }
+    private fun computeMinimizedPosition(
+        metrics: DisplayMetricsInfo,
+        density: Float,
+        pillW: Int,
+        pillH: Int,
+    ): Pair<Int, Int> {
+        val edgeMargin = dp(density, EDGE_MARGIN_DP)
+        val clockClearance = dp(density, FloatingPillRules.DEFAULT_CLOCK_CLEARANCE_DP.toFloat())
+        val offsetPx = dp(density, offsetDp.toFloat())
+        val x = FloatingPillRules.statusBarPillX(
+            cutoutRightPx = metrics.cutoutLeftRightPx,
+            clockClearancePx = clockClearance,
+            offsetPx = offsetPx,
+            screenWidthPx = metrics.width,
+            pillWidthPx = pillW,
+            edgeMarginPx = edgeMargin,
+        )
+        val y = if (currentMode == OverlayMode.ACCESSIBILITY_STATUS_BAR) {
+            FloatingPillRules.statusBarPillY(metrics.statusBarHeight, pillH)
+        } else {
+            FloatingPillRules.fallbackPillY(metrics.statusBarHeight, dp(density, FALLBACK_TOP_GAP_DP))
+        }
+        return x to y
+    }
+
+    private fun openFullCallScreen(app: Context) {
+        runCatching { InCallActivity.start(app) }
         hide()
     }
 
-    private fun openDialer(app: Context) {
-        runCatching {
-            app.startActivity(
-                Intent(Intent.ACTION_DIAL, Uri.parse("tel:"), app, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+    private fun loadCallerPhotoAsync(app: Context, number: String?) {
+        if (number.isNullOrBlank()) {
+            currentPhotoPalette = null
+            rebuildPalette(app)
+            minBadgeView?.setPhoto(null)
+            photoView?.setPhoto(null)
+            return
+        }
+        if (photoCache.containsKey(number)) {
+            currentPhotoPalette = photoPaletteCache[number]
+            rebuildPalette(app)
+            val cached = photoCache[number]
+            minBadgeView?.setPhoto(cached)
+            photoView?.setPhoto(cached)
+            return
+        }
+        photoIo.execute {
+            val bitmap = queryContactPhoto(app, number)
+            val extracted = MercuryPalette.extractPhotoPalette(bitmap)
+            main.post {
+                photoCache[number] = bitmap
+                photoPaletteCache[number] = extracted
+                if (activeNumber == number) {
+                    currentPhotoPalette = extracted
+                    rebuildPalette(app)
+                    minBadgeView?.setPhoto(bitmap)
+                    photoView?.setPhoto(bitmap)
+                }
+            }
         }
     }
 
+    private fun queryContactPhoto(context: Context, number: String): Bitmap? = runCatching {
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+        val resolver = context.contentResolver
+        val photoUri = resolver.query(uri, arrayOf(ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            ?: return null
+        resolver.openInputStream(Uri.parse(photoUri))?.use(BitmapFactory::decodeStream)
+    }.getOrNull()
+
+    private fun registerBackCallback(view: View, app: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val dispatcher = view.findOnBackInvokedDispatcher() ?: return
+            val callback = OnBackInvokedCallback { collapseToMinimized(app) }
+            runCatching {
+                dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+                backCallback = callback
+            }
+        }
+    }
+
+    private fun unregisterBackCallback(view: View?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && view != null) {
+            val cb = backCallback as? OnBackInvokedCallback
+            if (cb != null) {
+                runCatching { view.findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(cb) }
+            }
+        }
+        backCallback = null
+    }
+
     private fun registerWatchers(app: Context) {
-        if (!receiversRegistered) {
+        if (!watchersRegistered) {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             }
-            ContextCompat.registerReceiver(app, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            receiversRegistered = true
+            ContextCompat.registerReceiver(app, systemReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            watchersRegistered = true
+        }
+        if (!wallpaperListenerRegistered) {
+            runCatching {
+                WallpaperManager.getInstance(app).addOnColorsChangedListener(wallpaperListener, main)
+                wallpaperListenerRegistered = true
+            }
         }
         if (configCallbacks == null) {
             configCallbacks = object : ComponentCallbacks {
                 override fun onConfigurationChanged(newConfig: Configuration) {
-                    repositionForBounds(app)
+                    rebuildPalette(app)
+                    repositionCurrent(app)
                 }
 
                 @Deprecated("Deprecated in Java")
@@ -1318,9 +1321,13 @@ object FloatingCallPill {
 
     private fun unregisterWatchers() {
         val app = appContext ?: return
-        if (receiversRegistered) {
-            runCatching { app.unregisterReceiver(screenReceiver) }
-            receiversRegistered = false
+        if (watchersRegistered) {
+            runCatching { app.unregisterReceiver(systemReceiver) }
+            watchersRegistered = false
+        }
+        if (wallpaperListenerRegistered) {
+            runCatching { WallpaperManager.getInstance(app).removeOnColorsChangedListener(wallpaperListener) }
+            wallpaperListenerRegistered = false
         }
         configCallbacks?.let {
             runCatching { app.unregisterComponentCallbacks(it) }
@@ -1328,83 +1335,174 @@ object FloatingCallPill {
         }
     }
 
-    private fun repositionForBounds(app: Context) {
-        val wm = windowManager ?: return
-        val view = rootView ?: return
-        val params = layoutParams ?: return
-        val density = app.resources.displayMetrics.density
-        val bounds = screenBounds(wm, app)
-        if (expanded) {
-            val marginPx = dp(density, CARD_MARGIN_DP)
-            val cardW = min(bounds.width - marginPx * 2, dp(density, CARD_MAX_WIDTH_DP))
-            params.width = cardW
-            params.x = FloatingPillRules.expandedCardX(bounds.width, cardW)
-            val minY = bounds.safeTop + dp(density, EDGE_MARGIN_DP)
-            val maxY = bounds.safeBottom - dp(density, EDGE_MARGIN_DP)
-            params.y = FloatingPillRules.expandedCardY(params.y, view.height, view.height, minY, maxY)
-        } else {
-            val marginPx = dp(density, EDGE_MARGIN_DP)
-            val viewW = view.width.takeIf { it > 0 } ?: dp(density, PILL_MIN_WIDTH_DP)
-            val viewH = view.height.takeIf { it > 0 } ?: dp(density, PILL_HEIGHT_DP)
-            val minY = bounds.safeTop + marginPx
-            val maxY = (bounds.safeBottom - viewH - marginPx).coerceAtLeast(minY)
-            params.x = FloatingPillRules.snappedX(loadSide(app), bounds.width, viewW, marginPx)
-            params.y = FloatingPillRules.yFromRatio(loadYRatio(app), minY, maxY)
-        }
-        runCatching { wm.updateViewLayout(view, params) }
-    }
+    private data class DisplayMetricsInfo(
+        val width: Int,
+        val statusBarHeight: Int,
+        val cutoutLeftRightPx: Int,
+    )
 
-    private data class Bounds(val width: Int, val height: Int, val safeTop: Int, val safeBottom: Int)
-
-    private fun screenBounds(wm: WindowManager, context: Context): Bounds {
+    private fun displayMetricsInfo(wm: WindowManager, context: Context): DisplayMetricsInfo {
+        val statusRes = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val fallbackStatusH = if (statusRes > 0) context.resources.getDimensionPixelSize(statusRes) else 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = wm.currentWindowMetrics
-            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
-                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
-            )
-            val rect = metrics.bounds
-            return Bounds(
-                width = rect.width(),
-                height = rect.height(),
-                safeTop = insets.top,
-                safeBottom = rect.height() - insets.bottom,
-            )
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars())
+            val statusH = insets.top.takeIf { it > 0 } ?: fallbackStatusH
+            val cutoutRects = metrics.windowInsets.displayCutout?.boundingRects.orEmpty().map {
+                intArrayOf(it.left, it.top, it.right, it.bottom)
+            }
+            val leftCutout = FloatingPillRules.leftCutoutRightPx(cutoutRects, statusH, metrics.bounds.width())
+            return DisplayMetricsInfo(metrics.bounds.width(), statusH, leftCutout)
         }
         val dm = context.resources.displayMetrics
-        val statusRes = context.resources.getIdentifier("status_bar_height", "dimen", "android")
-        val navRes = context.resources.getIdentifier("navigation_bar_height", "dimen", "android")
-        val top = if (statusRes > 0) context.resources.getDimensionPixelSize(statusRes) else 0
-        val bottom = if (navRes > 0) context.resources.getDimensionPixelSize(navRes) else 0
-        return Bounds(dm.widthPixels, dm.heightPixels, top, dm.heightPixels - bottom)
+        return DisplayMetricsInfo(dm.widthPixels, fallbackStatusH, 0)
     }
 
-    private fun pillOutlineProvider() = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) {
-            val r = min(view.width, view.height) / 2f
-            outline.setRoundRect(0, 0, view.width, view.height, r)
+    private fun dp(density: Float, value: Float): Int = FloatingPillRules.dpToPx(density, value)
+
+    /** Hardware-accelerated FrameLayout drawing a single pre-allocated semi-mercury AGSL shader. */
+    private class MercurySurfaceView(
+        context: Context,
+        private val surface: SemiMercuryGlassSurface,
+        private val radiusPx: Float,
+    ) : FrameLayout(context) {
+        private var timeSec = 0f
+        private var pal = MercuryPalette.fromEnvironment(context)
+        private var weight = 1f
+        private var activeMix = 0f
+
+        init {
+            setWillNotDraw(false)
+            background = null
+        }
+
+        fun updateShaderState(time: Float, palette: MercuryPalette, effectsWeight: Float, activeMix: Float = 0f) {
+            timeSec = time
+            pal = palette
+            weight = effectsWeight
+            this.activeMix = activeMix
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            surface.draw(
+                canvas = canvas,
+                width = width.toFloat(),
+                height = height.toFloat(),
+                radiusPx = radiusPx,
+                timeSec = timeSec,
+                palette = pal,
+                effectsWeight = weight,
+                activeMix = activeMix,
+            )
+            super.onDraw(canvas)
         }
     }
 
-    private fun cardOutlineProvider(radiusPx: Float) = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+    /**
+     * Circular caller photo view:
+     * - When [miniCallBadge] is true (minimized 24dp status bar pill), draws a 20dp contact photo
+     *   or a themed circular One Dialer call icon badge (green/amber/red status tint + white handset).
+     * - Otherwise (expanded 5-part row), frames the contact photo or One Dialer app logo with the
+     *   semi-mercury rim shader.
+     */
+    private class CirclePhotoView(
+        context: Context,
+        private val rimSurface: SemiMercuryGlassSurface?,
+        private val miniCallBadge: Boolean = false,
+    ) : FrameLayout(context) {
+        private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0xFF00BD13.toInt()
+        }
+        private val shaderMatrix = Matrix()
+        private var photoBitmap: Bitmap? = null
+        private var bitmapShader: BitmapShader? = null
+        private val fallbackView: View
+
+        private var timeSec = 0f
+        private var pal = MercuryPalette.fromEnvironment(context)
+        private var weight = 1f
+
+        init {
+            setWillNotDraw(false)
+            background = null
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            fallbackView = if (miniCallBadge) {
+                val iconPx = FloatingPillRules.dpToPx(resources.displayMetrics.density, 12f)
+                CallGlyphView(context, Glyph.CALL, Color.WHITE).apply {
+                    layoutParams = LayoutParams(iconPx, iconPx, Gravity.CENTER)
+                }
+            } else {
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_launcher_foreground)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                }
+            }
+            addView(fallbackView)
+        }
+
+        fun setBadgeColor(color: Int) {
+            if (badgePaint.color == color) return
+            badgePaint.color = color
+            invalidate()
+        }
+
+        fun setPhoto(bitmap: Bitmap?) {
+            if (photoBitmap === bitmap) return
+            photoBitmap = bitmap
+            bitmapShader = bitmap?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+            fallbackView.visibility = if (bitmap == null) View.VISIBLE else View.GONE
+            invalidate()
+        }
+
+        fun updateShaderState(time: Float, palette: MercuryPalette, effectsWeight: Float) {
+            timeSec = time
+            pal = palette
+            weight = effectsWeight
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val r = min(w, h) * 0.5f
+            if (r <= 0f) return
+
+            val bmp = photoBitmap
+            val sh = bitmapShader
+            if (miniCallBadge) {
+                if (bmp == null || sh == null) {
+                    canvas.drawCircle(w * 0.5f, h * 0.5f, r, badgePaint)
+                    return
+                }
+            } else {
+                // Subtle semi-mercury backdrop behind the One Dialer logo or photo edges.
+                rimSurface?.draw(canvas, w, h, Float.POSITIVE_INFINITY, timeSec, pal, weight)
+            }
+
+            if (bmp != null && sh != null && bmp.width > 0 && bmp.height > 0) {
+                val inset = if (miniCallBadge) 0f else 1.5f * resources.displayMetrics.density
+                val innerR = (r - inset).coerceAtLeast(1f)
+                val diameter = innerR * 2f
+                val scale = maxOf(diameter / bmp.width, diameter / bmp.height)
+                shaderMatrix.reset()
+                shaderMatrix.setScale(scale, scale)
+                shaderMatrix.postTranslate(
+                    (w - bmp.width * scale) * 0.5f,
+                    (h - bmp.height * scale) * 0.5f,
+                )
+                sh.setLocalMatrix(shaderMatrix)
+                photoPaint.shader = sh
+                canvas.drawCircle(w * 0.5f, h * 0.5f, innerR, photoPaint)
+            }
         }
     }
-
-    private fun loadSide(context: Context): FloatingPillRules.Side {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SIDE, "RIGHT")
-        return if (raw == "LEFT") FloatingPillRules.Side.LEFT else FloatingPillRules.Side.RIGHT
-    }
-
-    private fun loadYRatio(context: Context): Float =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_Y_RATIO, DEFAULT_Y_RATIO)
-
-    private fun savePosition(context: Context, side: FloatingPillRules.Side, yRatio: Float) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_SIDE, side.name)
-            .putFloat(KEY_Y_RATIO, yRatio)
-            .apply()
-    }
-
-    private fun dp(density: Float, value: Int): Int = (value * density).roundToInt()
 }

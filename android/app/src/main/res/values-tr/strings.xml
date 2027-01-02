@@ -33,16 +33,10 @@
     </string-array>
     <string name="pill_mute">Sessiz</string>
     <string name="pill_unmute">Sesi aç</string>
-    <string name="pill_keypad">Tuşlar</string>
-    <string name="pill_hold">Beklet</string>
-    <string name="pill_resume">Devam</string>
-    <string name="pill_record">Kaydet</string>
-    <string name="pill_stop_recording">Durdur</string>
-    <string name="pill_add_call">Ekle</string>
-    <string name="pill_merge">Birleştir</string>
-    <string name="pill_open">Aç</string>
-    <string name="pill_collapse">Küçült</string>
-    <string name="pill_end">Bitir</string>
+    <string name="pill_active">Aktif</string>
     <string name="pill_a11y_open">Devam eden arama. Açmak için dokunun, kontroller için basılı tutun</string>
     <string name="pill_a11y_open_timed">Devam eden arama, %1$s. Açmak için dokunun, kontroller için basılı tutun</string>
+    <string name="pill_a11y_service_label">One Dialer Arama Balonu</string>
+    <string name="pill_a11y_service_summary">Küçültülmüş balonu durum çubuğunda saatin yanında gösterir</string>
+    <string name="pill_a11y_service_description">Yalnızca küçültülmüş arama balonunu durum çubuğunda saatin yanında göstermek için kullanılır. Ekran içeriğini okumaz, olay yakalamaz ve etkinlik kaydetmez.</string>
 </resources>

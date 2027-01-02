@@ -838,5 +838,10 @@
   "floatingCallPill": "شريط المكالمة العائم",
   "floatingCallPillSubtitle": "إظهار شريط عائم عند تصغير شاشة المكالمة",
   "floatingCallPillPermission": "يتطلب إذن العرض فوق التطبيقات الأخرى",
-  "floatingCallPillPermissionDenied": "اسمح بالعرض فوق التطبيقات الأخرى لتفعيل هذا الخيار"
+  "floatingCallPillPermissionDenied": "اسمح بالعرض فوق التطبيقات الأخرى لتفعيل هذا الخيار",
+  "floatingCallPillFallbackActive": "يظهر أسفل شريط الحالة (فعّل إمكانية الوصول لوضعه بجانب الساعة)",
+  "floatingCallPillStatusBarTitle": "موضع شريط الحالة",
+  "floatingCallPillStatusBarOn": "مفعّل بجانب الساعة",
+  "floatingCallPillStatusBarHint": "فعّل «شريط مكالمة One Dialer» في إمكانية الوصول. لتطبيقات APK المثبتة يدوياً على Android 14 افتح معلومات التطبيق › السماح بالإعدادات المقيدة أولاً.",
+  "floatingCallPillOffset": "إزاحة أفقية"
 }

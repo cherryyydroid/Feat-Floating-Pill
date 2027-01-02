@@ -838,5 +838,10 @@
   "floatingCallPill": "Bulle d'appel flottante",
   "floatingCallPillSubtitle": "Afficher une bulle lorsque l'appel est réduit",
   "floatingCallPillPermission": "Requiert l'autorisation Superposer aux autres applis",
-  "floatingCallPillPermissionDenied": "Autorisez la superposition aux autres applis pour activer"
+  "floatingCallPillPermissionDenied": "Autorisez la superposition aux autres applis pour activer",
+  "floatingCallPillFallbackActive": "Affichée sous la barre d'état (activez Accessibilité pour la placer à côté de l'horloge)",
+  "floatingCallPillStatusBarTitle": "Barre d'état",
+  "floatingCallPillStatusBarOn": "Activée à côté de l'horloge",
+  "floatingCallPillStatusBarHint": "Activez Bulle One Dialer dans Accessibilité. Pour les APK hors boutique sur Android 14, ouvrez Infos sur l'appli › Autoriser les paramètres restreints.",
+  "floatingCallPillOffset": "Décalage horizontal"
 }

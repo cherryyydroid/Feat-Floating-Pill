@@ -2903,4 +2903,21 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get floatingCallPillPermissionDenied =>
       'Açmak için Diğer uygulamaların üzerinde göster iznini verin';
+
+  @override
+  String get floatingCallPillFallbackActive =>
+      'Durum çubuğunun altında gösteriliyor (saat yanı için Erişilebilirlik\'i açın)';
+
+  @override
+  String get floatingCallPillStatusBarTitle => 'Durum çubuğu konumu';
+
+  @override
+  String get floatingCallPillStatusBarOn => 'Saatin yanında etkin';
+
+  @override
+  String get floatingCallPillStatusBarHint =>
+      'Erişilebilirlik\'te One Dialer Arama Balonu\'nu açın. Android 14\'te dışarıdan yüklenen APK\'lar için önce Uygulama bilgileri › Kısıtlı ayarlara izin ver\'i açın.';
+
+  @override
+  String get floatingCallPillOffset => 'Yatay kaydırma';
 }

@@ -838,5 +838,10 @@
   "floatingCallPill": "Píldora flotante de llamada",
   "floatingCallPillSubtitle": "Muestra una píldora flotante al minimizar la llamada",
   "floatingCallPillPermission": "Requiere el permiso Mostrar sobre otras apps",
-  "floatingCallPillPermissionDenied": "Permite Mostrar sobre otras apps para activarlo"
+  "floatingCallPillPermissionDenied": "Permite Mostrar sobre otras apps para activarlo",
+  "floatingCallPillFallbackActive": "Se muestra bajo la barra de estado (activa Accesibilidad para ponerla junto al reloj)",
+  "floatingCallPillStatusBarTitle": "En la barra de estado",
+  "floatingCallPillStatusBarOn": "Activada junto al reloj",
+  "floatingCallPillStatusBarHint": "Activa Píldora One Dialer en Accesibilidad. Para APK externos en Android 14, abre primero Info. de la app › Permitir ajustes restringidos.",
+  "floatingCallPillOffset": "Ajuste horizontal"
 }

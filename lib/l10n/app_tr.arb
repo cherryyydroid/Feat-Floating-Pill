@@ -838,5 +838,10 @@
   "floatingCallPill": "Yüzen arama balonu",
   "floatingCallPillSubtitle": "Arama ekranı küçültüldüğünde yüzen balon göster",
   "floatingCallPillPermission": "Diğer uygulamaların üzerinde göster izni gerekir",
-  "floatingCallPillPermissionDenied": "Açmak için Diğer uygulamaların üzerinde göster iznini verin"
+  "floatingCallPillPermissionDenied": "Açmak için Diğer uygulamaların üzerinde göster iznini verin",
+  "floatingCallPillFallbackActive": "Durum çubuğunun altında gösteriliyor (saat yanı için Erişilebilirlik'i açın)",
+  "floatingCallPillStatusBarTitle": "Durum çubuğu konumu",
+  "floatingCallPillStatusBarOn": "Saatin yanında etkin",
+  "floatingCallPillStatusBarHint": "Erişilebilirlik'te One Dialer Arama Balonu'nu açın. Android 14'te dışarıdan yüklenen APK'lar için önce Uygulama bilgileri › Kısıtlı ayarlara izin ver'i açın.",
+  "floatingCallPillOffset": "Yatay kaydırma"
 }

@@ -1042,8 +1042,12 @@
   "callBackgroundPosition": "{index} of {total}",
   "@callBackgroundPosition": {
     "placeholders": {
-      "index": { "type": "int" },
-      "total": { "type": "int" }
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "callBackgroundNext": "Show the next background",
@@ -1332,5 +1336,10 @@
   "floatingCallPill": "Floating call pill",
   "floatingCallPillSubtitle": "Show a floating pill when the call screen is minimized",
   "floatingCallPillPermission": "Requires Display over other apps permission",
-  "floatingCallPillPermissionDenied": "Allow Display over other apps to turn this on"
+  "floatingCallPillPermissionDenied": "Allow Display over other apps to turn this on",
+  "floatingCallPillFallbackActive": "Showing below the status bar (enable Accessibility for status bar placement)",
+  "floatingCallPillStatusBarTitle": "Status bar placement",
+  "floatingCallPillStatusBarOn": "Enabled beside the clock",
+  "floatingCallPillStatusBarHint": "Turn on One Dialer Call Pill in Accessibility to sit beside the clock. For sideloaded APKs on Android 14, open App info › Allow restricted settings first.",
+  "floatingCallPillOffset": "Horizontal offset"
 }
